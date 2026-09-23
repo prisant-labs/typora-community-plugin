@@ -2,7 +2,7 @@ import { useService } from "src/common/service"
 import { SettingTab } from "../setting-tab"
 import type { Command } from "src/command/command-manager"
 import { useEventBus } from "src/common/eventbus"
-import { html } from "src/utils"
+import { html, format } from "src/utils"
 import { eventToHotkey, readableHotkey } from "src/hotkey-manager"
 import type { SettingItem } from "../setting-item"
 
@@ -18,6 +18,7 @@ export class HotkeySettingTab extends SettingTab {
     app = useEventBus('app'),
     private i18n = useService('i18n'),
     private commands = useService('command-manager'),
+    private pluginManager = useService('plugin-manager'),
   ) {
     super()
 
@@ -30,9 +31,41 @@ export class HotkeySettingTab extends SettingTab {
     })
   }
 
+  onshow() {
+    this.containerEl.innerHTML = ''
+    this.render()
+  }
+
   render() {
-    Object.values(this.commands.commandMap)
-      .forEach(cmd => this.renderHotkey(cmd))
+    const coreCommands: Command[] = []
+    const pluginCommands: Command[] = []
+
+    Object.values(this.commands.commandMap).forEach(cmd => {
+      if (this.isPluginCommand(cmd.id)) {
+        pluginCommands.push(cmd)
+      } else {
+        coreCommands.push(cmd)
+      }
+    })
+
+    if (coreCommands.length > 0) {
+      this.addSettingTitle(this.i18n.t.settingTabs.hotkey.sectionCore)
+      coreCommands.forEach(cmd => this.renderHotkey(cmd))
+    }
+
+    if (pluginCommands.length > 0) {
+      this.addSettingTitle(this.i18n.t.settingTabs.hotkey.sectionPlugins)
+      pluginCommands.forEach(cmd => this.renderHotkey(cmd))
+    }
+  }
+
+  private isPluginCommand(id: string): boolean {
+    for (const manifest of Object.values(this.pluginManager.manifests)) {
+      if (id.startsWith(`${manifest.id}:`)) {
+        return true
+      }
+    }
+    return false
   }
 
   private renderHotkey(cmd: Command) {
@@ -40,26 +73,44 @@ export class HotkeySettingTab extends SettingTab {
       setting.addName(cmd.title)
 
       if (cmd.hotkey) {
-        this.addHotkey(setting, cmd.id, cmd.hotkey)
+        this.addHotkey(setting, cmd.id, cmd.title, cmd.hotkey)
       }
       else {
-        this.addCreateHotkeyButton(setting, cmd.id)
+        this.addCreateHotkeyButton(setting, cmd.id, cmd.title)
       }
     })
   }
 
-  private addHotkey(setting: SettingItem, id: string, hotkey: string) {
-    hotkey = hotkey.split('+').join(' + ')
+  private addHotkey(setting: SettingItem, id: string, title: string, hotkey: string) {
+    const hotkeyText = hotkey.split('+').join(' + ')
 
-    setting.addRemovableTag(hotkey, () => {
-      this.commands.setCommandHotkey(id, null)
-      this.addCreateHotkeyButton(setting, id)
+    setting.addTag(hotkeyText, el => {
+      el.classList.add('removable')
+
+      const btn = document.createElement('button')
+      btn.type = 'button'
+      btn.className = 'typ-hotkey-remove'
+      btn.textContent = '×'
+      btn.setAttribute('aria-label', format(this.i18n.t.settingTabs.hotkey.removeLabel, [hotkeyText, title]))
+
+      btn.addEventListener('click', () => {
+        el.remove()
+        this.commands.setCommandHotkey(id, null)
+        this.addCreateHotkeyButton(setting, id, title)
+      })
+
+      el.appendChild(btn)
     })
   }
 
-  private addCreateHotkeyButton(setting: SettingItem, id: string) {
+  private addCreateHotkeyButton(setting: SettingItem, id: string, title: string) {
+    const ariaLabel = format(this.i18n.t.settingTabs.hotkey.assignLabel, [title])
+
     setting.addButton(btn => {
       btn.append(html`<span class="fa fa-plus"></span>`)
+      btn.setAttribute('aria-label', ariaLabel)
+      btn.setAttribute('title', ariaLabel)
+
       btn.onclick = () => {
         btn.remove()
         setting.addButton(el => {
@@ -70,7 +121,7 @@ export class HotkeySettingTab extends SettingTab {
             event.stopPropagation()
             setting.controls.innerHTML = ''
             const hotkey = readableHotkey(eventToHotkey(event))
-            this.addHotkey(setting, id, hotkey)
+            this.addHotkey(setting, id, title, hotkey)
             this.commands.setCommandHotkey(id, hotkey)
           }
           setTimeout(() => el.focus())
