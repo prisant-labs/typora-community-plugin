@@ -1,8 +1,11 @@
 import './settings-modal.scss'
 import { useService } from 'src/common/service'
 import { Modal } from "src/ui/components/modal"
-import { html } from 'src/utils'
+import { format } from 'src/utils'
 import type { SettingTab } from './setting-tab'
+import { SettingsShell, type SettingsGroupId } from './settings-shell'
+import type { NavIconName } from './settings-icons'
+import { PluginCatalogState, pendingUpdatesBadge, type PluginPagesContext } from './plugin-catalog-state'
 import { HotkeySettingTab } from "./tabs/hotkey-setting-tab"
 import { FileLinkSettingTab } from './tabs/file-link-setting-tab'
 import { AppearanceSettingTab } from "./tabs/appearance-setting-tab"
@@ -26,11 +29,13 @@ export class SettingsModal extends Component {
 
   private modal!: Modal
 
-  private sidebar!: HTMLElement
-  private main!: HTMLElement
+  private shell!: SettingsShell<SettingTab>
 
-  activeTab: SettingTab
-  private tabs: SettingTab[] = []
+  private catalog!: PluginCatalogState
+
+  get activeTab(): SettingTab | undefined {
+    return this.shell?.activeTab
+  }
 
   constructor(
     private config = useService('config-repository'),
@@ -40,12 +45,16 @@ export class SettingsModal extends Component {
     super()
 
     config.on('switch', () => {
+      if (!this.modal) return
+
       const t = i18n.t.settingModal
       this.modal.setHeader(
         this.config.isUsingGlobalConfig
           ? t.titleGlobal
           : t.titleVault)
-      this.openTab(this.tabs[0])
+
+      const first = this.shell.tabs()[0]
+      if (first) this.openTab(first)
     })
   }
 
@@ -60,6 +69,17 @@ export class SettingsModal extends Component {
         hotkey: 'Ctrl+.',
         callback: () => this.modal.open(),
       }))
+
+    this.shell = new SettingsShell<SettingTab>({
+      nav: t.navLabel,
+      groups: {
+        'core': t.groupCore,
+        'plugins': t.groupPluginManagement,
+        'core-plugins': t.groupInternalPlugins,
+        'community': t.groupPlugins,
+      },
+      communityCount: count => format(t.communityPageCount, [count]),
+    })
 
     this.modal = new Modal({
       className: 'typ-settings-modal'
@@ -80,89 +100,88 @@ export class SettingsModal extends Component {
         : t.titleVault
       )
       .setBody(body => {
-        body.append(
-          this.sidebar = html`<div class="typ-sidebar"></div>`,
-          this.main = html`<div class="typ-main"></div>`,
-        )
-
-        this.sidebar.addEventListener('click', this.onItemClick)
+        body.append(this.shell.navEl, this.shell.mainEl)
       })
 
     super.onload()
 
-    this.addGroupTitle(t.groupCore)
-    this.addTab(new FileLinkSettingTab())
-    this.addTab(new AppearanceSettingTab())
-    this.addTab(new HotkeySettingTab())
-    this.addTab(new InternalPluginsManagerSettingTab())
-    this.addTab(new PluginMarketplaceSettingTab())
-    this.addTab(new PluginManagerSettingTab())
-    this.addTab(new AboutTab())
+    this.catalog = new PluginCatalogState()
 
-    this.addGroupTitle(t.groupInternalPlugins)
-
-    this.addGroupTitle(t.groupPlugins)
-  }
-
-  private onItemClick = (event: MouseEvent) => {
-    const el = event.target as HTMLElement
-    if (!el.classList.contains("typ-nav__item")) return
-
-    const tabs = this.tabs as SettingTab[]
-    const name = el.dataset.name!
-    this.openTab(tabs.find(tab => tab.name === name)!)
-  }
-
-  private addGroupTitle(text: string) {
-    this.sidebar.append(html`<div class="typ-nav__group-title">${text}</div>`)
-  }
-
-  addTab(tab: SettingTab) {
-    this.tabs.push(tab)
-
-    // @deprecated
-    tab.load()
-
-    if (this.tabs.length === 1) {
-      this.activeTab = this.tabs[0] as SettingTab
-      setTimeout(() => this.openTab(this.activeTab))
+    const context: PluginPagesContext = {
+      catalog: this.catalog,
+      showInstalled: query => {
+        installedTab.setSearchQuery(query)
+        this.openTab(installedTab)
+      },
+      showMarketplace: () => this.openTab(marketplaceTab),
     }
+    const installedTab = new PluginManagerSettingTab(context)
+    const marketplaceTab = new PluginMarketplaceSettingTab(context)
 
-    this.sidebar.append(
-      html`<div class="typ-nav__item" data-name="${tab.name}">${tab.name}</div>`
-    )
+    this.addBuiltinTab(new FileLinkSettingTab(), 'core', 'file-link')
+    this.addBuiltinTab(new AppearanceSettingTab(), 'core', 'appearance')
+    this.addBuiltinTab(new HotkeySettingTab(), 'core', 'hotkey')
+    this.addBuiltinTab(new AboutTab(), 'core', 'about')
+    this.addBuiltinTab(marketplaceTab, 'plugins', 'marketplace')
+    this.addBuiltinTab(installedTab, 'plugins', 'installed')
+    this.addBuiltinTab(new InternalPluginsManagerSettingTab(), 'core-plugins', 'core-plugins')
 
-    return () => this.removeTab(tab)
+    this.register(
+      this.catalog.on('change', () => this.updateInstalledBadge(installedTab)))
+
+    setTimeout(() => {
+      const first = this.shell.tabs()[0]
+      if (first && !this.activeTab) this.openTab(first)
+    })
   }
 
-  addCorePluginTab(tab: SettingTab) {
-    this.tabs.push(tab)
-
+  private addBuiltinTab(tab: SettingTab, group: SettingsGroupId, icon: NavIconName) {
     // @deprecated
     tab.load()
 
-    const navItem = html`<div class="typ-nav__item" data-name="${tab.name}">${tab.name}</div>`
-    const pluginsGroups = Array.from(this.sidebar.querySelectorAll('.typ-nav__group-title'))
-    this.sidebar.insertBefore(navItem, pluginsGroups.pop()!)
+    return this.shell.add(tab, group, { icon, standard: true })
+  }
 
-    return () => this.removeTab(tab)
+  private updateInstalledBadge(tab: SettingTab) {
+    const t = this.i18n.t.settingModal
+    this.shell.setBadge(tab, pendingUpdatesBadge(this.catalog, t.updateBadgeLabel))
+  }
+
+  /**
+   * Add a settings page to the "Community Plugins" group.
+   *
+   * The modal renders the navigation item and the page header (group and
+   * `tab.name`); the tab only renders its own sections and settings.
+   *
+   * @returns function to remove the page
+   */
+  addTab(tab: SettingTab) {
+    // @deprecated
+    tab.load()
+
+    return this.shell.add(tab, 'community', { icon: 'plugin' })
+  }
+
+  /**
+   * Add a settings page of a core plugin to the "Core Plugins" group.
+   *
+   * @returns function to remove the page
+   */
+  addCorePluginTab(tab: SettingTab) {
+    // @deprecated
+    tab.load()
+
+    return this.shell.add(tab, 'core-plugins', {
+      icon: tab instanceof WorkspaceSettingTab ? 'workspace' : 'core-plugin',
+      standard: true,
+    })
   }
 
   removeTab(tab: SettingTab) {
-    this.sidebar.querySelector(`.typ-nav__item[data-name="${tab.name}"]`)?.remove()
-    this.tabs = this.tabs.filter(t => t !== tab)
+    this.shell.remove(tab)
   }
 
   openTab(tab: SettingTab) {
-    this.sidebar.querySelector('.active')?.classList.remove('active')
-    this.sidebar.querySelector(`[data-name="${tab.name}"]`)!.classList.add('active')
-
-    this.activeTab?.containerEl?.remove()
-    this.activeTab?.hide()
-
-    this.activeTab = tab
-
-    this.main.append(tab.containerEl)
-    this.activeTab.show()
+    this.shell.open(tab)
   }
 }

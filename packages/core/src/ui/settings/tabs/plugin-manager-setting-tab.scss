@@ -1,9 +1,40 @@
-.typ-plugin-meta {
-  margin-right: .75rem;
+// ---- Installed Plugins summary -----------------------------------------
 
-  .fa {
-    width: .75rem;
-    text-align: center;
-    opacity: .6;
+.typ-plugin-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: .5rem 1.5rem;
+  margin-bottom: 1.25rem;
+  padding-bottom: 1.25rem;
+  border-bottom: 1px solid var(--typ-settings-line, rgba(128, 128, 128, .22));
+  font-size: .8125rem;
+
+  strong {
+    margin-right: .3rem;
+    font-size: 1.25rem;
+    font-weight: 700;
+    letter-spacing: -.02em;
   }
+}
+
+.typ-plugin-summary__updates {
+  opacity: .8;
+
+  &.has-updates {
+    opacity: 1;
+
+    strong {
+      color: #b06a12;
+    }
+  }
+}
+
+.typ-plugin-summary__browse {
+  margin-left: auto;
+  align-self: center;
+}
+
+.typ-plugin-list-count {
+  opacity: .7;
 }

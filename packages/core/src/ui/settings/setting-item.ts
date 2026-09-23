@@ -15,8 +15,36 @@ export class SettingContainer {
   addSetting(build: (setting: SettingItem) => void) {
     const setting = new SettingItem()
     build(setting)
+    labelControls(setting)
     this.containerEl.append(setting.containerEl)
   }
+}
+
+let labelCount = 0
+
+/**
+ * Give form controls of a row the row's name and description as accessible
+ * name/description, unless the control is already labelled.
+ */
+function labelControls(setting: SettingItem) {
+  const nameEl = setting.name
+  if (!nameEl?.textContent?.trim()) return
+
+  const descriptionEl = setting.info.querySelector('.typ-setting-description')
+  const controls = setting.containerEl.querySelectorAll(
+    ':scope > .typ-setting-controls input, :scope > .typ-setting-controls select, :scope > .typ-setting-controls textarea')
+
+  controls.forEach(control => {
+    if (control.hasAttribute('aria-label') || control.hasAttribute('aria-labelledby')) return
+
+    nameEl.id ||= `typ-setting-name-${++labelCount}`
+    control.setAttribute('aria-labelledby', nameEl.id)
+
+    if (descriptionEl && !control.hasAttribute('aria-describedby')) {
+      descriptionEl.id ||= `typ-setting-desc-${labelCount}`
+      control.setAttribute('aria-describedby', descriptionEl.id)
+    }
+  })
 }
 
 type SelectOptions = {

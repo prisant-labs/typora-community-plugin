@@ -1,0 +1,488 @@
+// Shared controls of the settings modal and the core ("standard") page layout.
+// Everything is scoped under `.typ-settings-modal`; community plugin pages only
+// receive the standard layout when a core page opts them in.
+
+@import 'settings-mixins';
+
+.typ-settings-modal {
+
+  .typ-icon-line {
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    width: 1em;
+    height: 1em;
+
+    svg {
+      width: 1em;
+      height: 1em;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.7;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+  }
+
+  // ---- Buttons -----------------------------------------------------------
+
+  .typ-settings-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: .35rem;
+    min-height: 2rem;
+    padding: .3rem .75rem;
+    border: 1px solid var(--typ-settings-line);
+    border-radius: 6px;
+    color: inherit;
+    background: transparent;
+    font: inherit;
+    font-size: .75rem;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+
+    &:hover:not(:disabled) {
+      background: var(--typ-settings-fill);
+    }
+
+    &:disabled {
+      opacity: .5;
+      cursor: not-allowed;
+    }
+
+    .typ-icon-line {
+      font-size: .875rem;
+    }
+  }
+
+  .typ-settings-button--primary {
+    border-color: var(--typ-settings-accent);
+    color: var(--typ-settings-accent-text);
+    background: var(--typ-settings-accent);
+
+    &:hover:not(:disabled) {
+      background: var(--typ-settings-accent);
+      filter: brightness(.94);
+    }
+  }
+
+  .typ-settings-button--danger {
+    color: rgb(var(--typ-color-red-3));
+    border-color: rgba(var(--typ-color-red-3), .35);
+
+    &:hover:not(:disabled) {
+      background: rgba(var(--typ-color-red-3), .08);
+    }
+  }
+
+  .typ-settings-button--icon {
+    width: 2rem;
+    padding: 0;
+  }
+
+  .typ-settings-button--link {
+    min-height: 0;
+    padding: .1rem 0;
+    border: 0;
+    border-radius: 3px;
+    color: var(--typ-settings-accent);
+    background: transparent;
+    font-size: .75rem;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+
+    &:hover:not(:disabled) {
+      background: transparent;
+      filter: brightness(.9);
+    }
+  }
+
+  // ---- Fields ------------------------------------------------------------
+
+  .typ-settings-select,
+  .typ-settings-input {
+    @include settings-control-box;
+  }
+
+  .typ-settings-select {
+    min-width: 9rem;
+  }
+
+  .typ-settings-input {
+    width: 100%;
+  }
+
+  .typ-settings-field {
+    // Containing block of the help popover, which spans the field's width so it
+    // never extends past the content edge.
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: .3rem;
+    min-width: 10rem;
+
+    &.typ-settings-field--grow {
+      flex: 1 1 18rem;
+    }
+  }
+
+  .typ-settings-field__head {
+    display: flex;
+    align-items: center;
+    gap: .3rem;
+    min-height: 1rem;
+  }
+
+  .typ-settings-field__label {
+    font-size: .6875rem;
+    font-weight: 700;
+    opacity: .75;
+  }
+
+  .typ-settings-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: .75rem;
+    padding: 1rem 0;
+    border-bottom: 1px solid var(--typ-settings-line);
+  }
+
+  // ---- Help tooltip ------------------------------------------------------
+
+  .typ-help {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .typ-help__trigger {
+    display: inline-grid;
+    place-items: center;
+    width: 1rem;
+    height: 1rem;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    color: inherit;
+    background: transparent;
+    font-size: .8125rem;
+    opacity: .7;
+    cursor: help;
+
+    &:hover {
+      opacity: 1;
+    }
+  }
+
+  .typ-help__popover {
+    display: none;
+    position: absolute;
+    top: 1.4rem;
+    left: 0;
+    right: 0;
+    z-index: 5;
+    padding: .5rem .65rem;
+    border: 1px solid var(--typ-settings-line);
+    border-radius: 6px;
+    color: var(--text-color, inherit);
+    background: var(--bg-color);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, .16);
+    font-size: .75rem;
+    font-weight: 400;
+    line-height: 1.4;
+    white-space: pre-line;
+  }
+
+  .typ-help:hover .typ-help__popover,
+  .typ-help:focus-within .typ-help__popover {
+    display: block;
+  }
+
+  // ---- Pills, notices, empty states ---------------------------------------
+
+  .typ-pill {
+    display: inline-block;
+    padding: .15rem .4rem;
+    border-radius: 4px;
+    background: var(--typ-settings-fill-strong);
+    font-size: .6875rem;
+    font-weight: 700;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+
+  // Status is carried by a tinted background; text keeps the theme's text
+  // color so it stays readable on light and dark themes alike.
+  .typ-pill--enabled {
+    background: rgba(47, 160, 90, .26);
+  }
+
+  .typ-pill--disabled {
+    opacity: .85;
+  }
+
+  .typ-pill--update {
+    background: rgba(230, 150, 40, .32);
+  }
+
+  .typ-pill--unsupported {
+    background: rgba(215, 75, 60, .28);
+  }
+
+  .typ-pill--local {
+    background: transparent;
+    box-shadow: inset 0 0 0 1px var(--typ-settings-line);
+  }
+
+  .typ-settings-notice {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem .75rem;
+    margin: .75rem 0;
+    padding: .65rem .8rem;
+    border: 1px solid var(--typ-settings-line);
+    border-radius: 6px;
+    background: var(--typ-settings-fill);
+    font-size: .75rem;
+    line-height: 1.45;
+  }
+
+  .typ-settings-notice__text {
+    flex: 1 1 16rem;
+  }
+
+  .typ-settings-notice--warning {
+    border-color: rgba(214, 140, 40, .45);
+    background: rgba(214, 140, 40, .08);
+  }
+
+  .typ-settings-notice--error {
+    border-color: rgba(192, 70, 60, .45);
+    background: rgba(192, 70, 60, .07);
+  }
+
+  .typ-settings-empty {
+    padding: 2.25rem 0;
+    font-size: .8125rem;
+    text-align: center;
+    opacity: .7;
+  }
+
+  .typ-settings-section-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem 1rem;
+    min-height: 2.4rem;
+    padding: 0 0 .5rem;
+    border-bottom: 1px solid var(--typ-settings-line);
+  }
+
+  .typ-settings-section-head__title {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    font-size: 1rem;
+    font-weight: 700;
+  }
+
+  .typ-settings-section-head__trailing {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .75rem;
+    font-size: .75rem;
+  }
+
+  // ---- Standard (core) form layout ---------------------------------------
+
+  .typ-setting-tab--standard {
+    max-width: 46rem;
+
+    .typ-setting-item {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto auto;
+      align-items: center;
+      min-height: 3.25rem;
+      margin: 0;
+      padding: .65rem 0;
+      border-bottom: 1px solid var(--typ-settings-line-soft);
+
+      // Children appended by `addTable()` / expandable sections span the row.
+      > * {
+        grid-column: 1 / -1;
+      }
+
+      > .typ-setting-info {
+        grid-column: 1;
+        grid-row: 1;
+        align-self: center;
+      }
+
+      > .typ-setting-controls.prefix {
+        grid-column: 2;
+        grid-row: 1;
+        align-self: center;
+        margin-left: 1.25rem;
+        padding: 0;
+
+        &:empty {
+          margin: 0;
+        }
+      }
+
+      > .typ-setting-controls.postfix {
+        grid-column: 3;
+        grid-row: 1;
+        align-items: center;
+        justify-content: flex-end;
+        gap: .5rem;
+        margin-left: .75rem;
+
+        & > * {
+          margin-left: 0;
+        }
+
+        &:empty {
+          margin: 0;
+        }
+      }
+
+      // Section title rows (`addSettingTitle()`).
+      &:has(> .typ-setting-info > .typ-setting-title) {
+        min-height: 0;
+        margin-top: 1.5rem;
+        padding: 0 0 .5rem;
+        border-bottom: 1px solid var(--typ-settings-line);
+      }
+
+      &:first-child:has(> .typ-setting-info > .typ-setting-title) {
+        margin-top: 0;
+      }
+    }
+
+    .typ-setting-title {
+      margin: 0;
+      padding: 0;
+      border: 0;
+      font-size: 1rem;
+      font-weight: 700;
+    }
+
+    .typ-setting-name {
+      font-size: .8125rem;
+      font-weight: 600;
+    }
+
+    .typ-setting-description {
+      margin-top: .2rem;
+      font-size: .75rem;
+      line-height: 1.45;
+      opacity: .68;
+    }
+
+    .typ-setting-controls {
+      input[type="checkbox"] {
+        @include settings-switch;
+      }
+
+      input[type="text"],
+      input[type="number"],
+      input[type="password"],
+      input:not([type]),
+      select {
+        @include settings-control-box;
+      }
+
+      input[type="text"],
+      input:not([type]) {
+        width: 11rem;
+      }
+
+      .typ-button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: .35rem;
+        min-height: 2rem;
+        padding: .3rem .75rem;
+        border: 1px solid var(--typ-settings-line);
+        border-radius: 6px;
+        color: inherit;
+        background: transparent;
+        font: inherit;
+        font-size: .75rem;
+        font-weight: 600;
+        white-space: nowrap;
+
+        &:hover:not(:disabled) {
+          background: var(--typ-settings-fill);
+        }
+
+        &.primary {
+          border-color: var(--typ-settings-accent);
+          color: var(--typ-settings-accent-text);
+          background: var(--typ-settings-accent);
+        }
+      }
+
+      .typ-tag {
+        display: inline-flex;
+        align-items: center;
+        gap: .35rem;
+        padding: .2rem .45rem .2rem .6rem;
+        border: 1px solid var(--typ-settings-line);
+        border-radius: 6px;
+        box-shadow: none;
+        font-size: .75rem;
+      }
+
+      .typ-hotkey-remove {
+        display: inline-grid;
+        place-items: center;
+        width: 1.1rem;
+        height: 1.1rem;
+        padding: 0;
+        border: 0;
+        border-radius: 3px;
+        color: inherit;
+        background: transparent;
+        font-size: .9rem;
+        line-height: 1;
+        opacity: .6;
+        cursor: pointer;
+
+        &:hover {
+          opacity: 1;
+          background: var(--typ-settings-fill-strong);
+        }
+      }
+    }
+  }
+
+  // Plugin list pages use the full content width.
+  .typ-setting-tab--standard.typ-setting-tab--wide {
+    max-width: none;
+  }
+
+  @media (max-width: $narrow) {
+    .typ-setting-tab--standard .typ-setting-item {
+      grid-template-columns: minmax(0, 1fr) auto;
+
+      > .typ-setting-controls.postfix {
+        grid-column: 1 / -1;
+        grid-row: 2;
+        justify-content: flex-start;
+        margin: .5rem 0 0;
+
+        &:empty {
+          margin: 0;
+        }
+      }
+    }
+  }
+}

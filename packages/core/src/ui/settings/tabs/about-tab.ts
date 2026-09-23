@@ -52,8 +52,6 @@ export class AboutTab extends SettingTab {
   render() {
     const t = this.i18n.t.settingTabs.about
 
-    this.addSettingTitle(this.name)
-
     this.addSetting(setting => {
       setting.addName('Typora Community Plugin')
 

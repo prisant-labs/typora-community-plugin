@@ -1,20 +1,17 @@
 import { useService } from "src/common/service"
 import { platform } from "src/common/constants"
-import path from 'src/path'
-import type { PluginMarketInfo, PluginReadme } from "src/plugin/plugin-marketplace"
-import { ExpandableSection } from "src/ui/settings/expandable-section"
+import type { PluginMarketInfo } from "src/plugin/plugin-marketplace"
 import { SettingTab } from "../setting-tab"
 import { debounce, format } from "src/utils"
 import { Downloader } from "src/net/net"
 import { File } from "typora"
 import { Notice } from "src/ui/components/notice"
+import type { PluginPagesContext } from "../plugin-catalog-state"
+import { h, createField, createSelect, createSearchInput, createSectionHead, createButton, createInlineNotice, createEmptyState } from "../settings-controls"
+import { createPluginRow, reconcileRows, metaPiece, metaLink, metaPlatforms, platformName, githubRepoUrl, formatFileSize, formatDate } from "../plugin-row"
+import type { PluginRowPill, RowCache } from "../plugin-row"
+import { createReadmeLink, createOpenFolderLink } from "../plugin-links"
 
-
-const platformIcons: Record<string, string> = {
-  darwin: 'apple',
-  linux: 'linux',
-  win32: 'windows',
-}
 
 export type PluginMarketplaceSettings = {
   downloader: string
@@ -26,13 +23,32 @@ export const DEFAULT_PLUGIN_MARKETPLACE_SETTINGS: PluginMarketplaceSettings = {
   githubProxy: 'github',
 }
 
+type ShowFilter = 'all' | 'available' | 'installed' | 'unsupported'
+type SortField = 'catalog' | 'updated' | 'downloads'
+type ListStatus = 'idle' | 'loading' | 'ready' | 'error'
+
 export class PluginMarketplaceSettingTab extends SettingTab {
 
   get name() {
     return this.i18n.t.settingTabs.pluginMarketplace.name
   }
 
+  private search = ''
+  private showFilter: ShowFilter = 'all'
+  private sort: SortField = 'catalog'
+  private status: ListStatus = 'idle'
+
+  private countEl!: HTMLElement
+  private resultsEl!: HTMLElement
+  private refreshBtn!: HTMLButtonElement
+  /** Rendered rows by plugin id, so unchanged rows keep focus and open READMEs. */
+  private rowCache: RowCache = new Map()
+
+  private _loadPromise: Promise<void> | undefined
+  private _pluginListVersion = 0
+
   constructor(
+    private context: PluginPagesContext,
     private config = useService('config-repository'),
     private settings = useService('settings'),
     private i18n = useService('i18n'),
@@ -42,6 +58,8 @@ export class PluginMarketplaceSettingTab extends SettingTab {
     private mdRenderer = useService('markdown-renderer'),
   ) {
     super()
+
+    this.containerEl.classList.add('typ-setting-tab--wide')
 
     settings.onChange('githubProxy', () => {
       this.removeRenderedReadmes()
@@ -56,270 +74,311 @@ export class PluginMarketplaceSettingTab extends SettingTab {
     })
   }
 
-  render() {
-    const { settings } = this
-    const t = this.i18n.t.settingTabs.pluginMarketplace
-
-    if (File.isNode)
-      this.addSetting(setting => {
-        setting.addName(t.downloader)
-        setting.addDescription(t.downloaderDesc)
-        setting.addSelect({
-          options: Object.values(Downloader).filter(d => d !== 'CLI'),
-          selected: settings.get('downloader'),
-          onchange: event => settings.set('downloader', event.target.value)
-        })
-      })
-
-    this.addSetting(setting => {
-      setting.addName(t.githubProxy)
-      setting.addDescription(t.githubProxyDesc)
-      setting.addSelect({
-        options: this.github.proxies.map(u => u.id),
-        selected: settings.get('githubProxy'),
-        onchange: event => settings.set('githubProxy', event.target.value)
-      })
-    })
-
-    this.addSetting(setting => {
-      setting.addName(t.searchPlugin)
-      setting.addText(input => {
-        input.oninput = debounce(() => {
-          this.cleanPluginList()
-          this.renderPluginList(input.value)
-        }, 500)
-      })
-    })
-
-    this.addSetting(setting => {
-      setting.addTitle(t.pluginList)
-      setting.addButton(button => {
-        button.title = t.sortByLastUpdate
-        button.innerHTML = '<span class="fa fa-clock-o"></span>'
-        button.onclick = () => this.toggleSort('updated')
-      })
-      setting.addButton(button => {
-        button.title = t.sortByDownloads
-        button.innerHTML = '<span class="fa fa-download"></span>'
-        button.onclick = () => this.toggleSort('downloads')
-      })
-      setting.addButton(button => {
-        button.title = t.reloadPluginList
-        button.innerHTML = '<span class="fa fa-refresh"></span>'
-        button.onclick = () => this.loadPluginList()
-      })
-    })
-
-  }
-
   onshow() {
     this.loadPluginList()
   }
 
-  private _loadPromise: Promise<void> | undefined
-  private _pluginListVersion = 0
-  private _sortField: 'updated' | 'downloads' | null = null
-
-  private loadPluginList() {
-    const version = ++this._pluginListVersion
-
-    this.cleanPluginList()
-    if (!this._loadPromise) {
-      this._loadPromise = this.marketplace.loadCommunityPlugins().finally(() => {
-        this._loadPromise = undefined
-      })
-    }
-
-    return this._loadPromise.then(() => {
-      if (version === this._pluginListVersion)
-        this.renderPluginList()
-    })
-  }
-
-  private renderPluginList(query: string = '') {
-    query = query.toLowerCase()
-    const field = this._sortField
-    const list = this.marketplace.pluginList
-      .filter(p => !query || (p.name.toLowerCase().includes(query) || p.description.toLowerCase().includes(query)))
-
-    if (field) {
-      list.sort((a, b) => {
-        const sa = this.marketplace.pluginStats[a.id]
-        const sb = this.marketplace.pluginStats[b.id]
-        return field === 'updated'
-          ? (sb?.updated || 0) - (sa?.updated || 0)
-          : (sb?.downloads || 0) - (sa?.downloads || 0)
-      })
-    }
-
-    list.forEach(p => this.renderPlugin(p))
-  }
-
-  private toggleSort(field: 'updated' | 'downloads') {
-    this._sortField = this._sortField === field ? null : field
-    const input = this.containerEl.querySelector('input[type="text"]') as HTMLInputElement | null
-    this.cleanPluginList()
-    this.renderPluginList(input?.value ?? '')
-  }
-
-  private cleanPluginList() {
-    this.containerEl.querySelectorAll('.typ-plugin-item')
-      .forEach(el => el.remove())
-  }
-
-  private removeRenderedReadmes() {
-    this.containerEl.querySelectorAll('.typ-expandable-section')
-      .forEach(el => el.remove())
-  }
-
-  private renderPlugin(info: PluginMarketInfo) {
+  private render() {
     const t = this.i18n.t.settingTabs.pluginMarketplace
+    const { settings } = this
 
-    this.addSetting(setting => {
-      setting.containerEl.classList.add('typ-plugin-item')
+    const configFields: HTMLElement[] = []
 
-      setting.addName(info.name || info.id)
-      setting.addDescription(el => {
-        const stats = this.marketplace.pluginStats[info.id]
-        const downloads = stats ? stats.downloads.toLocaleString() : null
-        const size = stats ? formatFileSize(stats.size) : null
-        const lastUpdate = stats?.updated ? formatDate(stats.updated) : null
+    if (File.isNode) {
+      const downloaderSelect = createSelect(
+        Object.values(Downloader).filter(d => d !== 'CLI').map(d => ({ value: d, label: d })),
+        settings.get('downloader'))
+      downloaderSelect.dataset.field = 'downloader'
+      downloaderSelect.addEventListener('change', () => settings.set('downloader', downloaderSelect.value))
+      configFields.push(createField({ label: t.downloader, control: downloaderSelect, help: t.downloaderDesc }))
+    }
 
-        $(el).append(
-          `<span class="typ-plugin-meta"><span class="fa fa-user"></span> ${info.author}</span>`,
+    const proxySelect = createSelect(
+      this.github.proxies.map(p => ({ value: p.id, label: p.id })),
+      settings.get('githubProxy'))
+    proxySelect.dataset.field = 'githubProxy'
+    proxySelect.addEventListener('change', () => settings.set('githubProxy', proxySelect.value))
+    configFields.push(createField({ label: t.githubProxy, control: proxySelect, help: t.githubProxyDesc }))
 
-          $(`<span class="typ-plugin-meta"><span class="fa fa-github"></span> <a href="https://github.com/${info.repo}">Repository</a></span>`),
+    this.containerEl.append(h('div', { class: 'typ-settings-toolbar' }, ...configFields))
 
-          lastUpdate ? `<span class="typ-plugin-meta" title="${t.lastUpdate}"><span class="fa fa-clock-o"></span> ${lastUpdate}</span>` : '',
+    const locationText = format(t.installLocationInfo, [this.i18n.t.config.commandUseVaultConfig])
+    this.containerEl.append(createInlineNotice('info', locationText))
 
-          size ? `<span class="typ-plugin-meta" title="${t.size}"><span class="fa fa-file-archive-o"></span> ${size}</span>` : '',
+    this.countEl = h('span', { class: 'typ-plugin-marketplace-count' })
+    this.refreshBtn = createButton({ icon: 'refresh', text: t.refresh, onClick: () => this.onRefresh() })
+    this.refreshBtn.dataset.action = 'refresh'
+    this.containerEl.append(createSectionHead(t.pluginList, this.countEl, this.refreshBtn))
 
-          downloads ? `<span class="typ-plugin-meta" title="${t.downloads}"><span class="fa fa-download"></span> ${downloads}</span>` : '',
+    const searchInput = createSearchInput(t.searchPlaceholder, this.search)
+    searchInput.dataset.field = 'search'
+    searchInput.addEventListener('input', debounce(() => {
+      this.search = searchInput.value
+      this.renderResults()
+    }, 400))
+    const searchField = createField({ label: t.searchPlugin, control: searchInput, grow: true })
 
-          `<span class="typ-plugin-meta">OS: ${info.platforms.map(p => `<span class="fa fa-${platformIcons[p]}"></span>`).join(' ')}</span>`,
-        )
-      })
-      setting.addDescription(info.description)
-
-      new ExpandableSection({
-        iconClass: 'fa-book',
-        title: t.readmeViewDesc,
-        labelView: t.readmeView,
-        labelCollapse: t.readmeCollapse,
-        labelLoading: t.readmeLoading,
-        labelNotFound: t.readmeNotFound,
-        fetchContent: () => this.marketplace.getPluginReadme(info).then(readme => readme && this.resolveReadmeUrls(info, readme)),
-        mdRenderer: this.mdRenderer,
-      }).addButtonTo(setting)
-
-      if (!info.platforms.includes(platform())) return
-      if (this.plugins.manifests[info.id]) return
-
-      setting.addButton(button => {
-        button.innerHTML = '<span class="fa fa-cloud-download"></span> ' + t.installToGlobal
-        button.title = t.installToGlobalDesc
-        button.classList.add('primary')
-        button.onclick = () => {
-          button.disabled = true
-          this.installPlugin(info, 'global')
-            .then(() => setting.controls.remove())
-            .catch(() => button.disabled = false)
-        }
-      })
-
-      if (this.config.isUsingGlobalConfig) return
-
-      setting.addButton(button => {
-        button.innerHTML = '<span class="fa fa-cloud-download"></span> ' + t.installToVault
-        button.title = t.installToVaultDesc
-        button.classList.add('primary')
-        button.onclick = () => {
-          button.disabled = true
-          this.installPlugin(info, 'vault')
-            .then(() => setting.controls.remove())
-            .catch(() => button.disabled = false)
-        }
-      })
+    const showSelect = createSelect([
+      { value: 'all', label: t.showAll },
+      { value: 'available', label: t.showAvailable },
+      { value: 'installed', label: t.showInstalled },
+      { value: 'unsupported', label: t.showUnsupported },
+    ], this.showFilter)
+    showSelect.dataset.field = 'show'
+    showSelect.addEventListener('change', () => {
+      this.showFilter = showSelect.value as ShowFilter
+      this.renderResults()
     })
+    const showField = createField({ label: t.showLabel, control: showSelect, help: t.showDesc })
+
+    const sortSelect = createSelect([
+      { value: 'catalog', label: t.sortCatalog },
+      { value: 'updated', label: t.sortUpdated },
+      { value: 'downloads', label: t.sortDownloads },
+    ], this.sort)
+    sortSelect.dataset.field = 'sort'
+    sortSelect.addEventListener('change', () => {
+      this.sort = sortSelect.value as SortField
+      this.renderResults()
+    })
+    const sortField = createField({ label: t.sortLabel, control: sortSelect, help: t.sortDesc })
+
+    this.containerEl.append(h('div', { class: 'typ-settings-toolbar' }, searchField, showField, sortField))
+
+    this.resultsEl = h('div', { class: 'typ-plugin-marketplace-results' })
+    this.rowCache.clear()
+    this.containerEl.append(this.resultsEl)
+
+    this.renderResults()
+  }
+
+  private onRefresh() {
+    const button = this.refreshBtn
+    button.disabled = true
+    this.resultsEl.setAttribute('aria-busy', 'true')
+
+    Promise.all([this.loadPluginList(), this.context.catalog.load(true)])
+      .finally(() => {
+        button.disabled = false
+        this.resultsEl.removeAttribute('aria-busy')
+      })
   }
 
   /**
-   * Rewrite relative image/link references in README markdown to absolute URLs of the repository.
+   * Load the plugin catalog. A single in-flight request is shared across
+   * calls; a stale response (superseded by a later call) is ignored.
    */
-  private resolveReadmeUrls(info: PluginMarketInfo, readme: PluginReadme): string {
-    const dir = path.dirname(readme.filepath)
-    const rawBase = this.github.rawUrl + info.repo + '/' + readme.branch + '/'
-    const webBase = this.github.baseUrl + info.repo + '/blob/' + readme.branch + '/'
-
-    const toAbsoluteRef = (ref: string, base: string): string | null => {
-      if (!ref || ref.startsWith('#') || isProtocolRef(ref)) return null
-      const target = ref.startsWith('/') ? ref.slice(1) : resolveRelativePath(dir, ref)
-      return target ? base + target : null
+  private loadPluginList(): Promise<void> {
+    const version = ++this._pluginListVersion
+    // Keep an already loaded list visible while it reloads in the background.
+    if (this.status !== 'ready') {
+      this.status = 'loading'
+      this.renderResults()
     }
 
-    let md = readme.md
-      .replace(/(^|[^!("'=`])!\[([^\]]*)\]\(([^)\s]+)(?:\s+["'][^)]*["'])?\)/g, (match, prefix, alt, src) => {
-        const url = toAbsoluteRef(src.trim(), rawBase)
-        return url ? `${prefix}![${alt}](${url})` : match
-      })
+    if (!this._loadPromise) {
+      this._loadPromise = this.marketplace.loadCommunityPlugins()
+        .catch(() => { })
+        .finally(() => { this._loadPromise = undefined })
+    }
 
-    md = md.replace(/(^|[^!("'=`])\[([^\]]*)\]\(([^)\s]+)(?:\s+["'][^)]*["'])?\)/g, (match, prefix, label, href) => {
-      const url = toAbsoluteRef(href.trim(), webBase)
-      return url ? `${prefix}[${label}](${url})` : match
+    return this._loadPromise.then(() => {
+      if (version !== this._pluginListVersion) return
+      this.status = this.marketplace.isLoaded ? 'ready' : 'error'
+      this.renderResults()
+    })
+  }
+
+  private removeRenderedReadmes() {
+    this.resultsEl?.querySelectorAll('.typ-expandable-section').forEach(el => el.remove())
+  }
+
+  private matchesSearch(info: PluginMarketInfo, query: string): boolean {
+    if (!query) return true
+    const q = query.toLowerCase()
+    return [info.name, info.description, info.author, info.repo]
+      .some(v => (v ?? '').toLowerCase().includes(q))
+  }
+
+  private matchesShow(info: PluginMarketInfo): boolean {
+    const supported = info.platforms.includes(platform())
+    const installed = !!this.plugins.manifests[info.id]
+    switch (this.showFilter) {
+      case 'available': return supported && !installed
+      case 'installed': return installed
+      case 'unsupported': return !supported
+      default: return true
+    }
+  }
+
+  private filteredList(): PluginMarketInfo[] {
+    const query = this.search.trim()
+    return this.marketplace.pluginList.filter(info => this.matchesSearch(info, query) && this.matchesShow(info))
+  }
+
+  /**
+   * Returns a new array; never mutates `marketplace.pluginList`.
+   */
+  private sortedList(list: PluginMarketInfo[]): PluginMarketInfo[] {
+    if (this.sort === 'catalog') return list
+    const stats = this.marketplace.pluginStats
+    const key = this.sort === 'updated' ? 'updated' : 'downloads'
+    return [...list].sort((a, b) => (stats[b.id]?.[key] ?? 0) - (stats[a.id]?.[key] ?? 0))
+  }
+
+  private renderResults() {
+    const t = this.i18n.t.settingTabs.pluginMarketplace
+
+    if (this.status !== 'ready') {
+      this.rowCache.clear()
+      this.resultsEl.replaceChildren()
+    }
+
+    if (this.status === 'idle') {
+      this.countEl.textContent = ''
+      return
+    }
+
+    if (this.status === 'loading') {
+      this.countEl.textContent = ''
+      this.resultsEl.append(createInlineNotice('info', t.loading))
+      return
+    }
+
+    if (this.status === 'error') {
+      this.countEl.textContent = ''
+      const retryBtn = createButton({ text: t.retry, onClick: () => this.loadPluginList() })
+      retryBtn.dataset.action = 'retry'
+      this.resultsEl.append(createInlineNotice('error', t.loadFailed, retryBtn))
+      return
+    }
+
+    const filtered = this.filteredList()
+    const sorted = this.sortedList(filtered)
+    this.countEl.textContent = format(t.resultCount, [sorted.length, this.marketplace.pluginList.length])
+
+    if (!sorted.length) {
+      this.rowCache.clear()
+      this.resultsEl.replaceChildren(createEmptyState(t.noResults))
+      return
+    }
+    if (!this.resultsEl.querySelector('.typ-plugin-row')) this.resultsEl.replaceChildren()
+
+    reconcileRows(this.resultsEl, sorted.map(info => ({
+      key: info.id,
+      signature: this.rowSignature(info),
+      render: () => this.renderRow(info),
+    })), this.rowCache)
+  }
+
+  /**
+   * Everything a row renders from; a row is rebuilt only when this changes.
+   */
+  private rowSignature(info: PluginMarketInfo) {
+    const manifest = this.plugins.manifests[info.id]
+    const stats = this.marketplace.pluginStats[info.id]
+    return JSON.stringify([
+      info.name, info.author, info.repo, info.description, info.platforms,
+      manifest && [manifest.version, manifest.position, !!this.plugins.enabledPlugins[info.id]],
+      this.config.isUsingGlobalConfig,
+      stats && [stats.updated, stats.size, stats.downloads],
+    ])
+  }
+
+  private renderRow(info: PluginMarketInfo): HTMLElement {
+    const t = this.i18n.t.settingTabs.pluginMarketplace
+    const pc = this.i18n.t.settingTabs.pluginCommon
+    const manifest = this.plugins.manifests[info.id]
+    const isInstalled = !!manifest
+    const isSupported = info.platforms.includes(platform())
+    const stats = this.marketplace.pluginStats[info.id]
+
+    const pills: PluginRowPill[] = []
+    if (isInstalled) {
+      pills.push({ text: t.installed, kind: 'neutral' })
+      const enabled = !!this.plugins.enabledPlugins[info.id]
+      pills.push({ text: enabled ? pc.enabled : pc.disabled, kind: enabled ? 'enabled' : 'disabled' })
+    }
+    if (!isSupported) {
+      pills.push({ text: format(pc.unsupported, [platformName(platform())]), kind: 'unsupported' })
+    }
+
+    let actions: HTMLElement[] = []
+    let actionsBelow: HTMLElement[] = []
+    let note: string | undefined
+
+    if (isInstalled) {
+      const manageBtn = createButton({ text: t.manage, onClick: () => this.context.showInstalled(info.name) })
+      manageBtn.dataset.action = 'manage'
+      manageBtn.dataset.focusKey = 'manage'
+      actions = [manageBtn]
+    }
+    else if (!isSupported) {
+      const globalBtn = createButton({ text: t.installToGlobal, kind: 'primary', title: t.installToGlobalDesc, disabled: true })
+      globalBtn.dataset.action = 'install-global'
+      globalBtn.dataset.focusKey = 'install-global'
+      actions = [globalBtn]
+      note = format(t.unsupportedInstallNote, [info.platforms.map(platformName).join(', ')])
+    }
+    else {
+      const vaultDisabled = this.config.isUsingGlobalConfig
+
+      const globalBtn = createButton({ text: t.installToGlobal, kind: 'primary', title: t.installToGlobalDesc })
+      globalBtn.dataset.action = 'install-global'
+      globalBtn.dataset.focusKey = 'install-global'
+      const vaultBtn = createButton({ text: t.installToVault, title: t.installToVaultDesc, disabled: vaultDisabled })
+      vaultBtn.dataset.action = 'install-vault'
+      vaultBtn.dataset.focusKey = 'install-vault'
+
+      const buttons = [globalBtn, vaultBtn]
+      globalBtn.addEventListener('click', () => this.doInstall(info, 'global', buttons))
+      vaultBtn.addEventListener('click', () => this.doInstall(info, 'vault', buttons))
+
+      actions = [globalBtn]
+      actionsBelow = [vaultBtn]
+      if (vaultDisabled) note = t.installVaultDisabledNote
+    }
+
+    const meta: Node[] = []
+    meta.push(metaPiece('user', format(pc.by, [info.author])))
+    meta.push(metaLink('repo', pc.repository, githubRepoUrl(info.repo)))
+    if (stats?.updated) meta.push(metaPiece('clock', formatDate(stats.updated), pc.lastUpdate))
+    if (typeof stats?.size === 'number') meta.push(metaPiece('file', formatFileSize(stats.size), pc.size))
+    if (typeof stats?.downloads === 'number') meta.push(metaPiece('download', stats.downloads.toLocaleString(), pc.downloads))
+    meta.push(metaPlatforms(info.platforms, pc.os))
+    if (isInstalled) {
+      meta.push(metaPiece('package', format(pc.installedVersion, [manifest!.version])))
+      meta.push(metaPiece('location', format(pc.location, [manifest!.position === 'global' ? pc.locationGlobal : pc.locationFolder])))
+    }
+
+    const row = createPluginRow({
+      id: info.id,
+      name: info.name || info.id,
+      pills,
+      actions,
+      actionsBelow,
+      note,
+      meta,
+      links: detailsEl => isInstalled
+        ? [createReadmeLink(info, detailsEl), createOpenFolderLink(manifest!)]
+        : [createReadmeLink(info, detailsEl)],
+      description: info.description,
     })
 
-    return md
+    return row.el
   }
 
-  private async installPlugin(info: PluginMarketInfo, pos: 'global' | 'vault') {
-    const t = this.i18n.t.pluginMarketplace
-    await this.marketplace.installPlugin(info, pos)
-      .then(() => { Notice.success(format(t.installSuccessful, info)) })
-  }
-
-}
-
-
-/**
- * Returns true when the reference has a protocol (http:, https:, data:, mailto:, //cdn… etc.) and must not be rewritten.
- */
-function isProtocolRef(ref: string) {
-  return /^(?:[a-z][a-z\d+.-]*:|\/\/)/i.test(ref)
-}
-
-/**
- * Resolve a path relative to `baseDir`, normalizing `.` and `..` segments. Returns null if it escapes the root.
- */
-function resolveRelativePath(baseDir: string, target: string): string | null {
-  const base = (baseDir === '' || baseDir === '.' ? [] : baseDir.split(/[\\\/]+/).filter(Boolean))
-    .map(s => s.toLowerCase())
-
-  let segments = [...base]
-
-  for (const seg of target.split('/')) {
-    if (!seg || seg === '.') continue
-    if (seg === '..') {
-      if (!segments.length) return null
-      segments.pop()
-    } else {
-      segments.push(seg)
+  private async doInstall(info: PluginMarketInfo, pos: 'global' | 'vault', buttons: HTMLButtonElement[]) {
+    const wasDisabled = buttons.map(b => b.disabled)
+    buttons.forEach(b => b.disabled = true)
+    try {
+      await this.marketplace.installPlugin(info, pos)
+      Notice.success(format(this.i18n.t.pluginMarketplace.installSuccessful, info))
+      this.context.catalog.notify()
+      this.renderResults()
+    } catch {
+      // `installPlugin()` already reported the error.
+      buttons.forEach((b, i) => b.disabled = wasDisabled[i])
     }
   }
-
-  return segments.join('/')
-}
-
-
-function formatFileSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
-}
-
-function formatDate(timestamp: number): string {
-  const date = new Date(timestamp)
-  const year = date.getFullYear()
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const day = String(date.getDate()).padStart(2, '0')
-  return `${year}-${month}-${day}`
 }

@@ -1,0 +1,171 @@
+@import 'settings-mixins';
+
+.typ-settings-modal {
+
+  .typ-plugin-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "heading actions"
+      "meta meta"
+      "links links"
+      "description description"
+      "details details";
+    column-gap: 1.25rem;
+    padding: 1rem 0;
+    border-bottom: 1px solid var(--typ-settings-line-soft);
+  }
+
+  .typ-plugin-row__heading {
+    grid-area: heading;
+    align-self: start;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .35rem .45rem;
+    min-width: 0;
+    min-height: 2rem;
+  }
+
+  .typ-plugin-row__name {
+    font-size: .9375rem;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+  }
+
+  .typ-plugin-row__actions {
+    grid-area: actions;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: .4rem;
+
+    // Stacked alternatives (e.g. install globally / for this folder) share one width.
+    > .typ-settings-button,
+    > .typ-plugin-row__actions-main > .typ-settings-button:only-child {
+      flex: 1 1 auto;
+      width: 100%;
+    }
+  }
+
+  .typ-plugin-row__actions-main {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: .5rem;
+  }
+
+  .typ-plugin-row__note {
+    max-width: 17rem;
+    font-size: .6875rem;
+    line-height: 1.4;
+    text-align: right;
+    opacity: .7;
+  }
+
+  // One full-width line of facts. It only wraps when the facts do not fit,
+  // so nothing is clipped or hidden.
+  .typ-plugin-row__meta {
+    grid-area: meta;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .2rem .8rem;
+    margin-top: .35rem;
+    font-size: .7rem;
+    opacity: .8;
+  }
+
+  .typ-plugin-meta-piece {
+    display: inline-flex;
+    align-items: center;
+    gap: .25rem;
+    white-space: nowrap;
+    color: inherit;
+
+    .typ-icon-line {
+      font-size: .8rem;
+      opacity: .8;
+    }
+  }
+
+  a.typ-plugin-meta-piece {
+    color: var(--typ-settings-accent);
+    text-underline-offset: 2px;
+  }
+
+  .typ-plugin-platforms {
+    display: inline-flex;
+    align-items: center;
+    gap: .2rem;
+  }
+
+  .typ-plugin-platform .typ-icon-line {
+    font-size: .8rem;
+  }
+
+  .typ-plugin-row__links {
+    grid-area: links;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .3rem 1rem;
+    margin-top: .3rem;
+  }
+
+  .typ-plugin-row__description {
+    grid-area: description;
+    margin: .4rem 0 0;
+    font-size: .8125rem;
+    line-height: 1.45;
+    opacity: .85;
+  }
+
+  .typ-plugin-row__details {
+    grid-area: details;
+    min-width: 0;
+
+    &:empty {
+      display: none;
+    }
+  }
+
+  // Row-level toggle rendered as a switch.
+  .typ-plugin-row input[type="checkbox"] {
+    @include settings-switch;
+  }
+
+  @media (max-width: 900px) {
+    .typ-plugin-row {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-areas:
+        "heading"
+        "actions"
+        "meta"
+        "links"
+        "description"
+        "details";
+    }
+
+    .typ-plugin-row__actions {
+      flex-direction: row;
+      flex-wrap: wrap;
+      align-items: center;
+      margin-top: .4rem;
+
+      > .typ-settings-button,
+      > .typ-plugin-row__actions-main > .typ-settings-button:only-child {
+        width: auto;
+      }
+    }
+
+    .typ-plugin-row__actions-main {
+      justify-content: flex-start;
+    }
+
+    .typ-plugin-row__note {
+      text-align: left;
+    }
+  }
+}
