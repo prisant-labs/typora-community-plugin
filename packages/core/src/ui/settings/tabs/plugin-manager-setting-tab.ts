@@ -6,7 +6,7 @@ import { SettingTab } from '../setting-tab'
 import { debounce, format } from 'src/utils'
 import type { PluginPagesContext } from '../plugin-catalog-state'
 import { h, createButton, createSearchInput, createSelect, createField, createSectionHead, createEmptyState, type SelectOption } from '../settings-controls'
-import { createPluginRow, reconcileRows, metaPiece, metaLink, metaPlatforms, githubRepoUrl, formatFileSize, formatDate, type PluginRowPill, type RowCache } from '../plugin-row'
+import { createPluginRow, reconcileRows, metaValue, metaLink, metaPlatforms, githubRepoUrl, formatDate, type PluginRowPill, type RowCache } from '../plugin-row'
 import { createReadmeLink, createOpenFolderLink } from '../plugin-links'
 
 
@@ -200,8 +200,8 @@ export class PluginManagerSettingTab extends SettingTab {
       manifest.name, manifest.version, manifest.position, manifest.author, manifest.repo, manifest.description, manifest.platforms,
       // Enabled state is not part of it: `syncEnabledState()` updates that in place.
       this.pendingActions.has(id), catalog.status,
-      catalog.availableUpdate(manifest), info?.description, info?.platforms,
-      stats && [stats.updated, stats.size, stats.downloads],
+      catalog.availableUpdate(manifest), info?.description, info?.platforms, info?.newestVersion,
+      stats?.updated,
     ])
   }
 
@@ -291,18 +291,18 @@ export class PluginManagerSettingTab extends SettingTab {
     uninstallButton.classList.add('typ-settings-button--danger')
     actions.push(uninstallButton)
 
+    // One line of facts, Outline View header style: "By x · Installed y · Latest z · ... · GitHub".
+    // Size and download counts are marketplace facts; they stay on that page.
+    const latest = catalog.hasStats ? info?.newestVersion : undefined
     const meta: Node[] = []
-    if (manifest.author) meta.push(metaPiece('user', format(pc.by, [manifest.author])))
-    if (manifest.repo) meta.push(metaLink('repo', pc.repository, githubRepoUrl(manifest.repo)))
-    if (stats) {
-      meta.push(metaPiece('clock', formatDate(stats.updated), pc.lastUpdate))
-      meta.push(metaPiece('file', formatFileSize(stats.size), pc.size))
-      meta.push(metaPiece('download', stats.downloads.toLocaleString(), pc.downloads))
-    }
+    if (manifest.author) meta.push(metaValue(pc.by, manifest.author))
+    meta.push(metaValue(pc.installedVersion, manifest.version))
+    if (latest) meta.push(metaValue(pc.latestVersion, latest))
+    if (stats?.updated) meta.push(metaValue(pc.lastUpdate, formatDate(stats.updated, this.i18n.locale)))
     const platforms = info?.platforms ?? manifest.platforms
     if (platforms?.length) meta.push(metaPlatforms(platforms, pc.os))
-    meta.push(metaPiece('package', format(pc.installedVersion, [manifest.version])))
-    meta.push(metaPiece('location', format(pc.location, [manifest.position === 'vault' ? pc.locationFolder : pc.locationGlobal])))
+    meta.push(metaValue(pc.location, manifest.position === 'vault' ? pc.locationFolder : pc.locationGlobal))
+    if (manifest.repo) meta.push(metaLink(pc.repository, githubRepoUrl(manifest.repo)))
 
     const row = createPluginRow({
       id,

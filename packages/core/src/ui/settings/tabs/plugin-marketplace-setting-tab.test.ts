@@ -373,16 +373,26 @@ describe('PluginMarketplaceSettingTab', () => {
     tab.show()
     await flush()
 
-    const noStatsRow = resultsEl(tab).querySelector<HTMLElement>('[data-id="nostats"]')!
-    expect(noStatsRow.querySelector(`[title="${pc.lastUpdate}"]`)).toBeNull()
-    expect(noStatsRow.querySelector(`[title="${pc.size}"]`)).toBeNull()
-    expect(noStatsRow.querySelector(`[title="${pc.downloads}"]`)).toBeNull()
+    // Facts render as "<label> <value>" pieces, e.g. "Size 1.0 KB".
+    const facts = (row: HTMLElement) => Array.from(row.querySelectorAll('.typ-plugin-row__meta .typ-plugin-meta-piece'))
+      .map(piece => piece.textContent!.replace(/\s+/g, ' ').trim())
+    const label = (template: string) => template.replace('{0}', '').trim()
+
+    const noStatsFacts = facts(resultsEl(tab).querySelector<HTMLElement>('[data-id="nostats"]')!)
+    expect(noStatsFacts.some(f => f.startsWith(label(pc.lastUpdate)))).toBe(false)
+    expect(noStatsFacts.some(f => f.startsWith(label(pc.size)))).toBe(false)
+    expect(noStatsFacts.some(f => f.startsWith(label(pc.downloads)))).toBe(false)
+    expect(noStatsFacts.join(' ')).not.toMatch(/\b0\b/)
 
     const fullRow = resultsEl(tab).querySelector<HTMLElement>('[data-id="available"]')!
     const stats = statsMap().available
-    expect(fullRow.querySelector(`[title="${pc.lastUpdate}"]`)!.textContent).toContain(formatDate(stats.updated))
-    expect(fullRow.querySelector(`[title="${pc.size}"]`)!.textContent).toContain(formatFileSize(stats.size))
-    expect(fullRow.querySelector(`[title="${pc.downloads}"]`)!.textContent).toContain(stats.downloads.toLocaleString())
+    const fullFacts = facts(fullRow)
+    expect(fullFacts).toContain(format(pc.lastUpdate, [formatDate(stats.updated, 'en')]))
+    expect(fullFacts).toContain(format(pc.size, [formatFileSize(stats.size)]))
+    expect(fullFacts).toContain(format(pc.downloads, [stats.downloads.toLocaleString('en')]))
+    // Values are emphasized and the repository link reads "GitHub".
+    expect(fullRow.querySelector('.typ-plugin-meta-value')).not.toBeNull()
+    expect(fullRow.querySelector('.typ-plugin-row__meta a')!.textContent).toBe(pc.repository)
   })
 
   describe('install gating', () => {
@@ -450,7 +460,8 @@ describe('PluginMarketplaceSettingTab', () => {
       await flush()
       const row = resultsEl(tab).querySelector<HTMLElement>('[data-id="installed"]')!
       const pillTexts = Array.from(row.querySelectorAll('.typ-pill')).map(p => p.textContent)
-      expect(pillTexts).toContain(t.installed)
+      // The installed fixture is global; the pill names the location.
+      expect(pillTexts).toContain(t.installedGlobal)
       expect(pillTexts).toContain(pc.enabled)
     })
   })

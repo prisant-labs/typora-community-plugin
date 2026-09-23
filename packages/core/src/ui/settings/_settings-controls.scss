@@ -66,6 +66,13 @@
       background: var(--typ-settings-accent);
       filter: brightness(.94);
     }
+
+    // An unavailable primary action reads as unavailable, not as a faded accent.
+    &:disabled {
+      border-color: var(--typ-settings-line);
+      color: inherit;
+      background: var(--typ-settings-fill);
+    }
   }
 
   .typ-settings-button--danger {
@@ -90,6 +97,7 @@
     color: var(--typ-settings-accent);
     background: transparent;
     font-size: .75rem;
+    font-weight: 400;
     text-decoration: underline;
     text-underline-offset: 2px;
 

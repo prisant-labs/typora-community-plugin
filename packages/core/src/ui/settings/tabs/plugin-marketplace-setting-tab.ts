@@ -8,7 +8,7 @@ import { File } from "typora"
 import { Notice } from "src/ui/components/notice"
 import type { PluginPagesContext } from "../plugin-catalog-state"
 import { h, createField, createSelect, createSearchInput, createSectionHead, createButton, createInlineNotice, createEmptyState } from "../settings-controls"
-import { createPluginRow, reconcileRows, metaPiece, metaLink, metaPlatforms, platformName, githubRepoUrl, formatFileSize, formatDate } from "../plugin-row"
+import { createPluginRow, reconcileRows, metaValue, metaLink, metaPlatforms, platformName, githubRepoUrl, formatFileSize, formatDate } from "../plugin-row"
 import type { PluginRowPill, RowCache } from "../plugin-row"
 import { createReadmeLink, createOpenFolderLink } from "../plugin-links"
 
@@ -278,7 +278,7 @@ export class PluginMarketplaceSettingTab extends SettingTab {
     const manifest = this.plugins.manifests[info.id]
     const stats = this.marketplace.pluginStats[info.id]
     return JSON.stringify([
-      info.name, info.author, info.repo, info.description, info.platforms,
+      info.name, info.author, info.repo, info.description, info.platforms, info.newestVersion,
       manifest && [manifest.version, manifest.position, !!this.plugins.enabledPlugins[info.id]],
       this.config.isUsingGlobalConfig,
       stats && [stats.updated, stats.size, stats.downloads],
@@ -295,7 +295,7 @@ export class PluginMarketplaceSettingTab extends SettingTab {
 
     const pills: PluginRowPill[] = []
     if (isInstalled) {
-      pills.push({ text: t.installed, kind: 'neutral' })
+      pills.push({ text: manifest!.position === 'vault' ? t.installedFolder : t.installedGlobal, kind: 'neutral' })
       const enabled = !!this.plugins.enabledPlugins[info.id]
       pills.push({ text: enabled ? pc.enabled : pc.disabled, kind: enabled ? 'enabled' : 'disabled' })
     }
@@ -339,17 +339,17 @@ export class PluginMarketplaceSettingTab extends SettingTab {
       if (vaultDisabled) note = t.installVaultDisabledNote
     }
 
+    // One line of facts, Outline View header style: "By x · Installed y · Latest z · ... · GitHub".
+    const locale = this.i18n.locale
     const meta: Node[] = []
-    meta.push(metaPiece('user', format(pc.by, [info.author])))
-    meta.push(metaLink('repo', pc.repository, githubRepoUrl(info.repo)))
-    if (stats?.updated) meta.push(metaPiece('clock', formatDate(stats.updated), pc.lastUpdate))
-    if (typeof stats?.size === 'number') meta.push(metaPiece('file', formatFileSize(stats.size), pc.size))
-    if (typeof stats?.downloads === 'number') meta.push(metaPiece('download', stats.downloads.toLocaleString(), pc.downloads))
+    meta.push(metaValue(pc.by, info.author))
+    if (isInstalled) meta.push(metaValue(pc.installedVersion, manifest!.version))
+    if (info.newestVersion) meta.push(metaValue(pc.latestVersion, info.newestVersion))
+    if (stats?.updated) meta.push(metaValue(pc.lastUpdate, formatDate(stats.updated, locale)))
+    if (typeof stats?.size === 'number') meta.push(metaValue(pc.size, formatFileSize(stats.size)))
+    if (typeof stats?.downloads === 'number') meta.push(metaValue(pc.downloads, stats.downloads.toLocaleString(locale)))
     meta.push(metaPlatforms(info.platforms, pc.os))
-    if (isInstalled) {
-      meta.push(metaPiece('package', format(pc.installedVersion, [manifest!.version])))
-      meta.push(metaPiece('location', format(pc.location, [manifest!.position === 'global' ? pc.locationGlobal : pc.locationFolder])))
-    }
+    meta.push(metaLink(pc.repository, githubRepoUrl(info.repo)))
 
     const row = createPluginRow({
       id: info.id,

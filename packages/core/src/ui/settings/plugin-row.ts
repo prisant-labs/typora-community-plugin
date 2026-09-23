@@ -61,7 +61,7 @@ export function createPluginRow(options: PluginRowOptions): PluginRow {
       ...actionsBelow,
       note ? h('div', { class: 'typ-plugin-row__note', text: note }) : null,
     ),
-    meta.length ? h('div', { class: 'typ-plugin-row__meta' }, ...meta) : null,
+    meta.length ? h('div', { class: 'typ-plugin-row__meta' }, h('div', { class: 'typ-plugin-row__meta-items' }, ...meta)) : null,
     links.length ? h('div', { class: 'typ-plugin-row__links' }, ...links) : null,
     description ? h('p', { class: 'typ-plugin-row__description', text: description }) : null,
     detailsEl,
@@ -123,25 +123,27 @@ export function reconcileRows(container: HTMLElement, specs: RowSpec[], cache: R
 }
 
 /**
- * A metadata fact with an optional leading icon.
+ * A metadata fact from a `{0}` template, with the value emphasized:
+ * `metaValue('Installed {0}', '1.2.0')` renders "Installed **1.2.0**".
  */
-export function metaPiece(icon: SmallIconName | null, text: string, title?: string) {
+export function metaValue(template: string, value: string, title?: string) {
+  const [before, after = ''] = template.split('{0}')
   return h('span', { class: 'typ-plugin-meta-piece', title },
-    icon ? smallIcon(icon) : null,
-    h('span', { text }),
+    // Keep the template's spaces in the text so it reads "Installed 1.2.0" to
+    // assistive tech and when copied; the visible spacing comes from CSS.
+    before ? h('span', { class: 'typ-plugin-meta-label', text: before }) : null,
+    h('strong', { class: 'typ-plugin-meta-value', text: value }),
+    after.trim() ? h('span', { class: 'typ-plugin-meta-label', text: after }) : null,
   )
 }
 
 /**
  * A metadata link. `href` must be built by the caller from a trusted prefix.
  */
-export function metaLink(icon: SmallIconName | null, text: string, href: string, title?: string) {
-  const a = h('a', { class: 'typ-plugin-meta-piece', title },
-    icon ? smallIcon(icon) : null,
-    h('span', { text }),
-  )
+export function metaLink(text: string, href: string, title?: string) {
+  const a = h('a', { text, title })
   a.href = href
-  return a
+  return h('span', { class: 'typ-plugin-meta-piece' }, a)
 }
 
 export function githubRepoUrl(repo: string) {
@@ -172,7 +174,7 @@ export function metaPlatforms(platforms: string[], label: string) {
   )
 
   return h('span', { class: 'typ-plugin-meta-piece', title: description },
-    h('span', { text: `${label}:`, attrs: { 'aria-hidden': 'true' } }),
+    h('span', { class: 'typ-plugin-meta-label', text: label, attrs: { 'aria-hidden': 'true' } }),
     icons,
   )
 }
@@ -201,10 +203,15 @@ export function formatFileSize(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
 }
 
-export function formatDate(timestamp: number): string {
-  const date = new Date(timestamp)
-  const year = date.getFullYear()
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const day = String(date.getDate()).padStart(2, '0')
-  return `${year}-${month}-${day}`
+/**
+ * A readable date in the UI language, e.g. "Sep 23, 2026" / "2026年9月23日".
+ */
+export function formatDate(timestamp: number, locale?: string): string {
+  const options: Intl.DateTimeFormatOptions = { year: 'numeric', month: 'short', day: 'numeric' }
+  try {
+    return new Date(timestamp).toLocaleDateString(locale || undefined, options)
+  }
+  catch {
+    return new Date(timestamp).toLocaleDateString(undefined, options)
+  }
 }

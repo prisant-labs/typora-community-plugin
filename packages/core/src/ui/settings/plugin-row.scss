@@ -2,16 +2,20 @@
 
 .typ-settings-modal {
 
+  // The actions column spans the text block, so the facts line always sits
+  // directly under the name however tall the actions are; any extra height
+  // goes to the description row (1fr), not between name and facts.
   .typ-plugin-row {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto auto auto 1fr auto;
     grid-template-areas:
       "heading actions"
-      "meta meta"
-      "links links"
-      "description description"
+      "meta actions"
+      "links actions"
+      "description actions"
       "details details";
-    column-gap: 1.25rem;
+    column-gap: 1.5rem;
     padding: 1rem 0;
     border-bottom: 1px solid var(--typ-settings-line-soft);
   }
@@ -35,6 +39,7 @@
 
   .typ-plugin-row__actions {
     grid-area: actions;
+    align-self: start;
     display: flex;
     flex-direction: column;
     align-items: stretch;
@@ -64,35 +69,62 @@
     opacity: .7;
   }
 
-  // One full-width line of facts. It only wraps when the facts do not fit,
-  // so nothing is clipped or hidden.
+  // One line of facts in the Outline View header style:
+  // "By <author> · Installed <v> · Latest <v> · ... · GitHub".
+  // It only wraps when the facts do not fit, so nothing is clipped or hidden.
+  // Every fact carries a leading separator in its left margin; the items are
+  // shifted left by that margin and the wrapper clips it, so a wrapped line
+  // never starts with a stray "·".
   .typ-plugin-row__meta {
     grid-area: meta;
+    overflow: hidden;
+    margin: .2rem -2px 0;
+    padding: 2px;
+    font-size: .75rem;
+    line-height: 1.5;
+  }
+
+  .typ-plugin-row__meta-items {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: .2rem .8rem;
-    margin-top: .35rem;
-    font-size: .7rem;
-    opacity: .8;
+    row-gap: .15rem;
+    margin-left: -1.1rem;
   }
 
   .typ-plugin-meta-piece {
+    position: relative;
     display: inline-flex;
     align-items: center;
-    gap: .25rem;
+    gap: .3rem;
+    margin-left: 1.1rem;
     white-space: nowrap;
-    color: inherit;
 
-    .typ-icon-line {
-      font-size: .8rem;
-      opacity: .8;
+    // On the piece, not inside a link, so it is never underlined.
+    &::before {
+      content: "·";
+      position: absolute;
+      left: -.75rem;
+      opacity: .5;
+    }
+
+    a {
+      color: var(--typ-settings-accent);
+      text-decoration: underline;
+      text-underline-offset: 2px;
+
+      &:focus-visible {
+        outline-offset: 0;
+      }
     }
   }
 
-  a.typ-plugin-meta-piece {
-    color: var(--typ-settings-accent);
-    text-underline-offset: 2px;
+  .typ-plugin-meta-label {
+    opacity: .72;
+  }
+
+  .typ-plugin-meta-value {
+    font-weight: 600;
   }
 
   .typ-plugin-platforms {
@@ -103,6 +135,7 @@
 
   .typ-plugin-platform .typ-icon-line {
     font-size: .8rem;
+    opacity: .8;
   }
 
   .typ-plugin-row__links {
@@ -139,12 +172,13 @@
   @media (max-width: 900px) {
     .typ-plugin-row {
       grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: none;
       grid-template-areas:
         "heading"
-        "actions"
         "meta"
         "links"
         "description"
+        "actions"
         "details";
     }
 
@@ -152,10 +186,11 @@
       flex-direction: row;
       flex-wrap: wrap;
       align-items: center;
-      margin-top: .4rem;
+      margin-top: .6rem;
 
       > .typ-settings-button,
       > .typ-plugin-row__actions-main > .typ-settings-button:only-child {
+        flex: 0 0 auto;
         width: auto;
       }
     }
