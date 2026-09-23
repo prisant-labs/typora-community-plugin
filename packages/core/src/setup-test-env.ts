@@ -1,6 +1,8 @@
 import { jest } from '@jest/globals'
 import { registerService } from "./common/service"
 import { memorize } from "./utils/function/memorize"
+import { readFileSync } from 'fs'
+import { join } from 'path'
 
 // jsdom lacks `innerText`; define it as an accessor on the prototype so any
 // element can read/write it, backed by textContent.
@@ -59,6 +61,22 @@ registerService('config-repository', memorize(() => {
       .mockImplementation((filename, defaultValue) => defaultValue),
     writeConfigJson: jest.fn(),
   } as any
+}))
+
+// `Notice` creates a module-level container that polls for these services on a
+// timer as soon as it is imported. Register fallbacks before any test module
+// loads, so a slow import graph cannot make that poll throw. Tests that need
+// specific behavior register their own implementation.
+registerService('command-manager', memorize(() => (
+  {
+    commandMap: {},
+    register: jest.fn().mockReturnValue(jest.fn()),
+  } as any
+)))
+
+registerService('i18n', memorize(() => {
+  const en = JSON.parse(readFileSync(join(process.cwd(), 'src/locales/lang.en.json'), 'utf8'))
+  return { locale: 'en', t: en } as any
 }))
 
 registerService('hotkey-manager', memorize(() => (
