@@ -1,0 +1,598 @@
+<!doctype html>
+<!--
+  Settings UI prototype ("Native Refined v7"): the visual reference the settings
+  redesign was built from. Self-contained browser file; open it directly.
+  NOT production code. All plugin data, versions, counts, README text and
+  example commands are fictional samples, and every action is simulated in memory.
+  The settings-location selector at the top is a preview control only; the
+  shipped modal has no such switch. See ../README.md.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Settings UI prototype (v7) - Typora Community Plugin</title>
+<style>
+  :root { color-scheme: light; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #2a3749; background: #e8ecf1; --line: #dfe5ed; --soft: #edf1f5; --muted: #6a788a; --blue: #3d70b0; }
+  * { box-sizing: border-box; }
+  body { margin: 0; }
+  button, input, select { font: inherit; }
+  button { cursor: pointer; }
+  button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible { outline: 3px solid #9fc6f6; outline-offset: 2px; }
+  .modal { display: flex; flex-direction: column; width: min(1510px,96vw); height: min(930px,94vh); min-height: 630px; margin: 3vh auto; border: 1px solid #d4dce7; border-radius: 11px; overflow: hidden; background: #fff; box-shadow: 0 18px 64px #263a5424; }
+  .topbar { display: flex; align-items: center; justify-content: space-between; flex: none; flex-wrap: wrap; gap: 8px 16px; min-height: 60px; border-bottom: 1px solid var(--line); padding: 9px 22px; }
+  .brand { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 11px; }
+  .brand-mark { display: grid; place-items: center; width: 26px; height: 26px; border: 1px solid #657d9e; border-radius: 5px; color: #344e71; font-family: Georgia, serif; font-size: 17px; }
+  .brand strong { font-size: 15px; white-space: nowrap; }
+  .top-actions { display: flex; align-items: center; gap: 11px; color: #77879a; font-size: 11px; }
+  .top-actions select { min-height: 33px; border: 1px solid #d3deea; border-radius: 6px; padding: 5px 9px; color: #465a74; background: #fff; font-size: 11px; }
+  .preview-dot { display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: #5e9c73; }
+  .body { display: grid; grid-template-columns: 225px minmax(0,1fr); min-height: 0; flex: 1; }
+  .sidebar { overflow: auto; border-right: 1px solid var(--line); padding: 11px 10px 28px; background: #fbfcfe; }
+  .navgroup { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 15px 12px 7px; color: #7d8b9b; font-size: 10px; font-weight: 800; letter-spacing: .11em; text-transform: uppercase; }
+  .navgroup:first-child { margin-top: 8px; }
+  .group-count { display: inline-grid; place-items: center; min-width: 19px; height: 19px; border-radius: 999px; padding: 0 4px; color: #657a94; background: #e9eef5; font-size: 10px; letter-spacing: 0; }
+  .navitem { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 37px; border: 0; border-radius: 7px; padding: 7px 10px; color: #526178; background: transparent; text-align: left; font-size: 12px; }
+  .navitem:hover { background: #f0f5fb; }
+  .navitem.active { color: #305f9b; background: #eaf2ff; font-weight: 700; }
+  .navicon { display: inline-grid; place-items: center; width: 19px; flex: none; }
+  .navicon svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  .nav-label { min-width: 0; flex: 1; white-space: nowrap; }
+  .nav-badge { border-radius: 999px; padding: 3px 7px; color: #8a5d22; background: #fff1d9; font-size: 10px; font-weight: 750; white-space: nowrap; }
+  .nav-badge.core { color: #9a522b; background: #fceadf; }
+  .nav-badge.update-count { display: inline-flex; align-items: center; gap: 2px; padding: 4px 6px; }
+  .nav-badge.update-count svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  main { min-width: 0; overflow: auto; padding: 31px clamp(23px,3.4vw,54px) 58px; }
+  .page-header { margin-bottom: 26px; }
+  .category { display: block; margin-bottom: 7px; color: #6684ab; font-size: 10px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+  h1 { margin: 0; color: #25364c; font-size: 27px; letter-spacing: -.035em; line-height: 1.2; }
+  h2 { margin: 0; font-size: 15px; letter-spacing: -.01em; }
+  p { line-height: 1.45; }
+  .bounded { max-width: 830px; }
+  .form-settings { max-width: 650px; }
+  .section { margin-bottom: 29px; }
+  .section-head { display: flex; justify-content: space-between; align-items: center; min-height: 39px; border-bottom: 1px solid var(--line); }
+  .setting-row { display: grid; grid-template-columns: minmax(0,1fr) max-content; align-items: center; gap: 22px; min-height: 62px; border-bottom: 1px solid #e9edf3; padding: 11px 0; }
+  .setting-row strong { display: block; font-size: 13px; font-weight: 650; }
+  .setting-row p { margin: 3px 0 0; color: var(--muted); font-size: 11px; }
+  .setting-control { display: flex; align-items: center; justify-content: flex-end; gap: 10px; }
+  .setting-control input[type="text"] { width: 158px; }
+  .setting-control label { display: flex; align-items: center; gap: 6px; color: #6a7b90; font-size: 11px; }
+  .field { min-height: 34px; border: 1px solid #d1dce9; border-radius: 7px; padding: 7px 10px; color: #42556e; background: #fff; font-size: 12px; }
+  .button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 33px; border: 1px solid #cddae9; border-radius: 7px; padding: 6px 10px; color: #425f82; background: #fff; font-size: 11px; font-weight: 650; text-decoration: none; white-space: nowrap; }
+  .button:hover:not(:disabled) { border-color: #a6c0df; background: #f6faff; }
+  .button.primary { border-color: #3d70b0; color: #fff; background: #4277ba; }
+  .button.primary:hover:not(:disabled) { background: #3269ac; }
+  .button:disabled { border-color: #e2e7ed; color: #95a0ad; background: #f7f8fa; cursor: not-allowed; }
+  .text-button { border: 0; padding: 0; color: #2f68b8; background: transparent; font-size: 11px; font-weight: 650; text-align: left; text-decoration: underline; text-underline-offset: 2px; }
+  .text-button:hover { color: #2d5d98; }
+  a { color: #2f68b8; text-underline-offset: 2px; }
+  .toggle { width: 35px; height: 21px; flex: none; border: 0; border-radius: 999px; padding: 3px; background: #bec8d4; }
+  .toggle::after { content: ""; display: block; width: 15px; height: 15px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px #34465b3d; transition: transform .15s; }
+  .toggle.on { background: #4978b7; }
+  .toggle.on::after { transform: translateX(14px); }
+  .source-note { max-width: 830px; margin: 18px 0 0; color: #8794a3; font-size: 11px; line-height: 1.5; }
+  .note { border: 1px solid #dfe9f3; border-radius: 8px; padding: 12px 14px; color: #61758b; background: #f8fbfe; font-size: 11px; line-height: 1.5; }
+  .note.warning { border-color: #efdec6; color: #866335; background: #fffbf5; }
+  .market-config { display: flex; align-items: end; gap: 10px; flex-wrap: wrap; border-bottom: 1px solid var(--line); padding: 0 0 22px; margin-bottom: 25px; }
+  .market-config label { display: grid; gap: 5px; min-width: 175px; }
+  .market-field { display: grid; gap: 5px; min-width: 175px; }
+  .market-field label { min-width: 0; }
+  .market-config .field { min-width: 175px; }
+  .market-config .button { margin-left: auto; min-height: 35px; }
+  .tool-label { color: #697a8e; font-size: 10px; font-weight: 750; }
+  .field-label { display: flex; align-items: center; gap: 5px; min-height: 14px; }
+  .help-wrap { position: relative; display: inline-flex; align-items: center; }
+  .help-trigger { display: inline-grid; place-items: center; width: 15px; height: 15px; border: 1px solid #afbed0; border-radius: 50%; padding: 0; color: #6b809b; background: #fff; font-size: 10px; font-weight: 700; line-height: 1; }
+  .help-trigger:hover { border-color: #7899c1; color: #3d70b0; }
+  .help-popover { display: none; position: absolute; left: 20px; top: -9px; z-index: 5; width: min(270px,70vw); border: 1px solid #cbd8e7; border-radius: 7px; padding: 8px 10px; color: #455d76; background: #fff; box-shadow: 0 6px 20px #233a5a20; font-size: 11px; font-weight: 400; line-height: 1.4; }
+  .help-wrap:hover .help-popover, .help-wrap:focus-within .help-popover { display: block; }
+  .config-help { width: 100%; margin: 0; color: #8895a4; font-size: 10px; }
+  .scope-explainer { width: 100%; display: flex; align-items: flex-start; gap: 8px; flex-wrap: wrap; margin-top: 6px; color: #6a7d91; font-size: 11px; line-height: 1.5; }
+  .scope-explainer strong { color: #3f5e80; }
+  .summary { display: flex; align-items: baseline; flex-wrap: wrap; gap: 9px 24px; border-bottom: 1px solid var(--line); padding: 2px 0 23px; margin-bottom: 23px; }
+  .summary-item { display: flex; align-items: baseline; gap: 7px; color: #66768a; font-size: 12px; }
+  .summary-item strong { color: #30465f; font-size: 19px; letter-spacing: -.03em; }
+  .summary-item.update strong { color: #9a692c; }
+  .summary .button { margin-left: auto; }
+  .catalog-head { display: flex; align-items: center; justify-content: space-between; gap: 15px; border-bottom: 1px solid var(--line); padding-bottom: 11px; }
+  .catalog-head small { color: #8291a1; font-size: 11px; }
+  .catalog-actions { display: inline-flex; align-items: center; gap: 11px; }
+  .list-toolbar { display: flex; align-items: end; gap: 10px; flex-wrap: wrap; border-bottom: 1px solid var(--line); padding: 16px 0; }
+  .list-toolbar label { display: grid; gap: 5px; }
+  .list-toolbar .search-label { min-width: min(320px,100%); flex: 1 1 320px; }
+  .list-toolbar input { width: 100%; }
+  .list-toolbar select { min-width: 148px; }
+  .layout-switcher { display: flex; align-items: center; justify-content: space-between; gap: 12px 24px; flex-wrap: wrap; border-bottom: 1px solid var(--line); padding: 14px 0 12px; background: #fff; }
+  .layout-heading { display: grid; gap: 3px; }
+  .layout-heading strong { color: #334a66; font-size: 11px; }
+  .layout-heading span { max-width: 540px; color: #78889a; font-size: 10px; line-height: 1.4; }
+  .layout-options { display: inline-flex; flex-wrap: wrap; gap: 4px; border: 1px solid #d8e1ec; border-radius: 8px; padding: 3px; background: #f5f8fc; }
+  .layout-options button { min-height: 29px; border: 1px solid transparent; border-radius: 5px; padding: 5px 10px; color: #60738a; background: transparent; font-size: 11px; font-weight: 650; }
+  .layout-options button[aria-pressed="true"] { border-color: #cbdced; color: #315f97; background: #fff; box-shadow: 0 1px 3px #35506d14; }
+  .layout-options button:hover { color: #315f97; background: #fff; }
+  .plugin-row { display: grid; grid-template-columns: minmax(0,1fr) 185px; gap: 22px; border-bottom: 1px solid #e4e9ef; padding: 18px 0 19px; }
+  /* Actions span the text block, so the facts line sits directly under the name. */
+  .plugin-row-compact { grid-template-columns: minmax(0,1fr) 172px; grid-template-rows: auto auto auto 1fr; grid-template-areas: "heading actions" "meta actions" "links actions" "description actions"; gap: 5px 24px; padding: 17px 0; }
+  .plugin-row-compact > .compact-heading { grid-area: heading; min-width: 0; align-self: start; }
+  .plugin-row-compact > .row-actions { grid-area: actions; align-self: start; }
+  .plugin-row-compact > .meta-block { grid-area: meta; min-width: 0; }
+  .plugin-row-compact > .row-links { grid-area: links; flex-wrap: wrap; margin-top: 0; }
+  .plugin-row-compact > .plugin-description { grid-area: description; margin: 0; }
+  .plugin-row-compact > .readme { grid-column: 1 / -1; margin-top: 0; }
+  .expanded-row .plugin-description { margin-bottom: 0; }
+  .expanded-row { grid-template-columns: minmax(0,1fr) 172px; gap: 10px 20px; }
+  .expanded-row .row-actions { grid-column: 2; grid-row: 1; }
+  .details-toggle { display: inline-flex; align-items: center; gap: 5px; margin-top: 9px; border: 0; padding: 3px 0; color: #416d9f; background: transparent; font-size: 11px; font-weight: 650; }
+  .details-toggle::before { content: '›'; display: inline-block; font-size: 16px; line-height: .8; transform: rotate(0deg); }
+  .details-toggle[aria-expanded="true"]::before { transform: rotate(90deg); }
+  .details-body { grid-column: 1 / -1; border-top: 1px solid #edf1f6; padding: 10px 0 0; }
+  .details-body .row-links { margin-top: 9px; }
+  .split-browser { display: grid; grid-template-columns: minmax(250px, 36%) minmax(0,1fr); min-height: 420px; border-bottom: 1px solid #e4e9ef; }
+  .split-list { max-height: 560px; overflow: auto; border-right: 1px solid #e4e9ef; padding: 8px 9px 8px 0; }
+  .split-item { display: block; width: 100%; border: 1px solid transparent; border-radius: 7px; padding: 10px; color: #4d5f75; background: transparent; text-align: left; }
+  .split-item:hover { background: #f3f7fc; }
+  .split-item[aria-current="true"] { border-color: #d6e5f7; color: #315d92; background: #edf5ff; }
+  .split-item-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; font-weight: 700; }
+  .split-item-desc { display: block; overflow: hidden; margin-top: 4px; color: #7a8999; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+  .split-detail { min-width: 0; padding: 19px 0 20px 25px; }
+  .split-detail .plugin-row { display: block; border: 0; padding: 0; }
+  .split-detail .row-actions { display: flex; justify-content: flex-start; align-items: flex-start; flex-wrap: wrap; margin: 17px 0; }
+  .split-detail .row-actions .button { width: auto; }
+  .split-detail .action-top { justify-content: flex-start; width: auto; }
+  .split-detail .why { width: 100%; text-align: left; }
+  .split-detail .meta-block { border-top: 1px solid #edf1f6; padding-top: 13px; }
+  .split-detail .row-links { margin-top: 15px; }
+  .split-detail .identity strong { font-size: 17px; }
+  .identity { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+  .identity strong { color: #273a50; font-size: 14px; font-weight: 700; }
+  .pill { display: inline-block; border-radius: 5px; padding: 3px 6px; color: #62748a; background: #eef2f6; font-size: 10px; font-weight: 750; line-height: 1.15; white-space: nowrap; }
+  .pill.enabled { color: #3e7459; background: #e8f4ec; }
+  .pill.disabled { color: #738090; background: #edf0f3; }
+  .pill.update { color: #946220; background: #fff0d5; }
+  .pill.unsupported { color: #a15d55; background: #fbece9; }
+  .plugin-description { margin: 5px 0 11px; color: #5e6e81; font-size: 12px; }
+  /* Facts line in the Outline View header style: "By x · Installed y · ... · GitHub".
+     Each fact carries a leading "·" in its left margin; the line is shifted left and
+     the block clips it, so a wrapped line never starts with a separator. */
+  .meta-block { overflow: hidden; margin: 0 -2px; padding: 2px; }
+  .meta-line { display: flex; align-items: center; flex-wrap: wrap; row-gap: 2px; margin-left: -17px; color: #6f7f92; font-size: 11px; line-height: 1.5; }
+  .meta-line a, .meta-line button { font-size: 11px; }
+  .meta-piece { position: relative; display: inline-flex; align-items: center; gap: 4px; margin-left: 17px; white-space: nowrap; }
+  .meta-piece::before { content: "\00B7"; position: absolute; left: -11px; opacity: .6; }
+  .meta-piece strong { color: #33465e; font-weight: 650; }
+  .meta-line a { color: #2f68b8; text-decoration: underline; text-underline-offset: 2px; }
+  .meta-icon, .link-icon { display: inline-flex; align-items: center; justify-content: center; width: 13px; height: 13px; flex: none; }
+  .meta-icon svg, .link-icon svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  .platform-icons { display: inline-flex; align-items: center; gap: 3px; }
+  .platform-icons span { display: inline-flex; width: 13px; height: 13px; }
+  .platform-icons svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+  .platform-icons .apple svg { fill: currentColor; stroke: none; }
+  .row-links { display: flex; align-items: center; flex-wrap: wrap; gap: 7px 14px; margin-top: 10px; }
+  .row-links .text-button { display: inline-flex; align-items: center; gap: 4px; }
+  .row-actions { display: grid; align-content: start; justify-items: end; gap: 10px; }
+  .row-actions .button { width: 100%; }
+  .action-top { display: flex; align-items: center; justify-content: flex-end; gap: 10px; width: 100%; }
+  .action-top small { color: #8190a2; font-size: 10px; }
+  .icon-button { display: inline-grid; place-items: center; width: 32px; height: 32px; border: 1px solid #e2d1d4; border-radius: 7px; color: #a44c57; background: #fff; }
+  .icon-button:hover { color: #95313f; border-color: #d9a6af; background: #fff6f6; }
+  .icon-button svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  .why { width: 100%; color: #847365; font-size: 10px; line-height: 1.4; text-align: right; }
+  .why.neutral { color: #7c8999; }
+  .readme { margin: 13px 0 0; border: 1px solid #e0e7ef; border-radius: 7px; padding: 12px 14px; color: #63758b; background: #f9fbfe; font-size: 11px; }
+  .readme p { margin: 4px 0 0; }
+  .empty { padding: 39px 0; color: #7e8c9c; font-size: 12px; text-align: center; }
+  .hotkey-list .setting-row { min-height: 49px; }
+  .hotkey-tag { display: inline-flex; align-items: center; gap: 6px; border: 1px solid #d1dce8; border-radius: 6px; padding: 5px 6px 5px 9px; color: #435d79; background: #fff; font-size: 11px; }
+  .hotkey-tag button { border: 0; padding: 0 3px; color: #8796a6; background: transparent; font-size: 14px; }
+  .hotkey-tag button:hover { color: #9d4653; }
+  .overlay { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; padding: 20px; background: #17223870; }
+  .overlay[hidden] { display: none; }
+  .dialog { width: min(490px,100%); border: 1px solid #d8e2ec; border-radius: 10px; padding: 22px; background: #fff; box-shadow: 0 18px 48px #1724394d; }
+  .dialog h2 { font-size: 19px; }
+  .dialog p { color: #65778c; font-size: 12px; }
+  .path { display: block; overflow-wrap: anywhere; border: 1px solid #e1e8f0; border-radius: 6px; padding: 10px; color: #41658e; background: #f7fafd; font-size: 11px; }
+  .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 17px; }
+  .toast { position: fixed; right: 21px; bottom: 20px; z-index: 20; border: 1px solid #b8d1eb; border-radius: 7px; padding: 10px 13px; color: #305e8f; background: #f8fbff; box-shadow: 0 7px 24px #263e5925; font-size: 11px; }
+  .toast[hidden] { display: none; }
+  @media (max-width: 900px) { .modal { width: 100vw; height: 100vh; min-height: 0; margin: 0; border-radius: 0; } .plugin-row { grid-template-columns: 1fr; gap: 12px; } .plugin-row-compact { grid-template-columns: minmax(0,1fr); grid-template-rows: none; grid-template-areas: "heading" "meta" "links" "description" "actions"; gap: 6px; } .row-actions { display: flex; align-items: center; justify-content: flex-start; flex-wrap: wrap; } .row-actions .button { width: auto; } .action-top { width: auto; } .why { text-align: left; } .expanded-row .row-actions { grid-column: 1; grid-row: auto; } .details-body { grid-column: 1; } }
+  @media (max-width: 740px) { .split-browser { grid-template-columns: 1fr; } .split-list { display: flex; gap: 5px; max-height: 150px; overflow: auto; border-right: 0; border-bottom: 1px solid #e4e9ef; padding: 8px 0; } .split-item { min-width: 170px; max-width: 220px; } .split-detail { padding: 18px 0; } }
+  @media (max-width: 650px) { .body { grid-template-columns: 155px minmax(0,1fr); } .sidebar { padding-inline: 6px; } .navitem { padding-inline: 7px; gap: 5px; font-size: 10px; } .navicon { width: 16px; } .navicon svg { width: 15px; height: 15px; } .navgroup { margin-inline: 7px; } main { padding: 23px 15px 40px; } .top-actions .preview-label { display: none; } .setting-row { grid-template-columns: 1fr; gap: 8px; } .setting-control { justify-content: flex-start; } .market-config .button { margin-left: 0; } .plugin-row-compact > .row-links { flex-wrap: wrap; } }
+</style>
+</head>
+<body>
+<div class="modal">
+  <header class="topbar"><div class="brand"><span class="brand-mark">T</span><strong id="modal-title">Global Settings</strong></div><div class="top-actions"><label for="profile">Plugin settings location</label><select id="profile" title="Community-plugin settings location; not a native Typora vault feature"><option value="global">Global settings</option><option value="vault">This folder’s settings</option></select><span class="preview-label"><span class="preview-dot"></span>Browser preview only</span></div></header>
+  <div class="body"><nav class="sidebar" id="nav" aria-label="Settings pages"></nav><main id="main"></main></div>
+</div>
+<div class="overlay" id="dialog-overlay" hidden><div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title"><h2 id="dialog-title"></h2><p id="dialog-message"></p><code class="path" id="dialog-path" hidden></code><div class="dialog-actions" id="dialog-actions"></div></div></div>
+<div class="toast" id="toast" role="status" hidden></div>
+<script type="application/json" id="release-baseline">
+{
+  "release":"2.10.23",
+  "marketplace":{"downloaders":["Typora","Nodejs"],"proxies":["github","gh-proxy.com","gh-proxy.org","ghproxy.net","ghproxy.homeboyc.cn"],"sorts":["catalog","updated","downloads"]},
+  "pages":{
+    "file":[
+      {"title":"Link","rows":[
+        {"id":"openLinkInCurrentWin","label":"Open Markdown links in current window","description":"Ctrl(⌘)+Click to open Markdown links will open the Markdown file in the current window. Recommended when using File Tabs.","default":true},
+        {"id":"mdLinkWithoutExtension","label":"Markdown link without extension","description":"Markdown link can be used without the extension \u0060.md\u0060, e.g. \u0060[Note](note)\u0060 will open \u0060note.md\u0060","default":false}
+      ]},
+      {"title":"Quick Open","rows":[
+        {"id":"quickOpenInCurrentWin","label":"Quick open file in current window","description":"Choosing a file in the quick open panel will open the Markdown file in the current window. Recommended when using File Tabs.","default":true},
+        {"id":"ignoreFile","label":"Ignore folder in quick open panel","description":"Ignore files in folders (separated by comma) and not show them in the quick open panel.","default":true,"value":".git"}
+      ]}
+    ],
+    "appearance":[
+      {"title":"File Explorer","rows":[{"id":"showNotSupportedFile","label":"Show not supported file","description":"Not supported file will open with default application.","default":false}]},
+      {"title":"Search","rows":[
+        {"id":"keepSearchResult","label":"Keep search results","description":"When you switch to another panel (such as \"Files\") and then switch back to the search panel, you will not lose the recent search results.","default":false},
+        {"id":"showSearchResultFullPath","label":"Show search result full path","description":"Hover your cursor over the path and it will show full path in a tooltip.","default":false},
+        {"id":"advancedSearchMode","label":"Advanced Search Mode","description":"Replace native file search with custom ripgrep-based engine that supports regex patterns. A toggle button appears next to the regex button in the search bar.","default":false}
+      ]},
+      {"title":"Advanced","rows":[{"id":"showRibbon","label":"Show Ribbon","description":"Also enable Custom Sidebar Panel","default":true}]}
+    ],
+    "core-manager":[
+      {"title":"Built-in plugins","rows":[
+        {"id":"internal.metadata","label":"Metadata (beta)","description":"Index metadata of all files in the vault. Used by other plugins (like \u0060tag\u0060).","default":false},
+        {"id":"internal.workspace","label":"Workspace","description":"Support split & tabs layout. Provides workspace, file tabs, and related features. Better to enable \"App Setting → General → Save without asking when switch files on side panel\"","default":true}
+      ]}
+    ],
+    "workspace":[
+      {"title":"Workspace","rows":[
+        {"id":"hideExtensionInFileTab","label":"Hide extension in file tab","description":"For example, file tab of \"File.md\" will be shown as \"File\".","default":false},
+        {"id":"useBlankNewTab","label":"Use blank New Tab","description":"","default":false},
+        {"id":"useAutoSwap","label":"Swap editor and preview on click","description":"Click on previewer content area to swap the current Typora editor with the clicked preview tab.","default":true}
+      ]}
+    ]
+  },
+  "hotkeys":[
+    {"id":"config:vault","title":"Use vault settings (add \u0060.typora\u0060 to vault)","hotkey":null,"profile":"global"},
+    {"id":"config:global","title":"Use global settings (remove \u0060.typora\u0060 from vault)","hotkey":null,"profile":"vault"},
+    {"id":"core.workspace:split-right","title":"Workspace: Split right","hotkey":null},
+    {"id":"core.workspace:split-down","title":"Workspace: Split down","hotkey":null},
+    {"id":"core.workspace:reset","title":"Workspace: Reset","hotkey":null},
+    {"id":"core.workspace.floating-split:open-leaf","title":"Open floating leaf","hotkey":null},
+    {"id":"core.workspace.right-split:ensure-leaf","title":"Ensure leaf","hotkey":null},
+    {"id":"settings:open","title":"Open Plugin Settings Modal","hotkey":"Ctrl+."},
+    {"id":"command:open","title":"Open Command Panel","hotkey":"F1"},
+    {"id":"core.notice:clear-all","title":"Notice: Clear all notices","hotkey":null}
+  ]
+}
+</script>
+<script>
+(() => {
+  const baseline = JSON.parse(document.querySelector('#release-baseline').textContent);
+  const $ = selector => document.querySelector(selector);
+  const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+  const navShapes = {
+    file:"<rect x='3.5' y='4' width='17' height='16' rx='2'/><path d='M7 9h10 M7 15h10'/><circle cx='10' cy='9' r='1.5'/><circle cx='15' cy='15' r='1.5'/>",
+    appearance:"<circle cx='12' cy='12' r='8'/><path d='M12 4a8 8 0 0 0 0 16z' fill='currentColor' stroke='none'/>",
+    hotkey:"<path d='M9 9H6.7a2.3 2.3 0 1 1 2.3-2.3V17.3a2.3 2.3 0 1 1-2.3-2.3H17.3a2.3 2.3 0 1 1-2.3 2.3V6.7a2.3 2.3 0 1 1 2.3 2.3H9z'/>",
+    about:"<circle cx='12' cy='12' r='8'/><path d='M12 10.5v5 M12 7.7h.01'/>",
+    market:"<path d='M4 10l1.5-5h13L20 10v10H4z M4 10c1.2 1.6 2.8 1.6 4 0 1.2 1.6 2.8 1.6 4 0 1.2 1.6 2.8 1.6 4 0 1.2 1.6 2.8 1.6 4 0 M9 20v-6h6v6'/>",
+    installed:"<path d='M3.5 7L12 3l8.5 4v10L12 21l-8.5-4z M3.5 7L12 11l8.5-4 M12 11v10'/>",
+    'core-manager':"<rect x='3.5' y='3.5' width='7' height='7' rx='1'/><rect x='13.5' y='3.5' width='7' height='7' rx='1'/><rect x='3.5' y='13.5' width='7' height='7' rx='1'/><rect x='13.5' y='13.5' width='7' height='7' rx='1'/>",
+    workspace:"<rect x='3' y='4' width='18' height='16' rx='1.5'/><path d='M3 9h18 M10 9v11'/>",
+    statistics:"<path d='M4 20h16 M6 17v-5h3v5m3 0V7h3v10m3 0V4h3v13'/>",
+    outline:"<path d='M5 5h14 M5 10h11 M8 15h11 M8 20h8 M5 15h.01 M5 20h.01'/>"
+  };
+  const catalog = [
+    {id:'example.outline-panel',name:'Outline Panel',author:'Example Author',repo:'example/typora-plugin-outline-panel',description:'A synchronized document outline for Typora’s right workspace dock.',updated:'2026-09-21',size:'25.0 KB',downloads:6,os:['Windows','macOS'],latest:'0.3.0',readme:'Outline Panel adds a synchronized document outline in Typora’s right workspace dock.'},
+    {id:'typora-community-plugin.wikilink',name:'Wiki Link',author:'plylrnsdy',repo:'typora-community-plugin/typora-plugin-wikilink',description:'Support wikilinks such as [[wikilink]].',updated:'2026-09-19',size:'8.2 KB',downloads:410,os:['Windows','Linux'],latest:'1.1.0',readme:'Create and follow wiki-style links.'},
+    {id:'example.details-blocks',name:'Details Blocks',author:'Example Author',repo:'example/typora-plugin-details-blocks',description:'Restores collapsible nested details blocks in exported Markdown opened in Typora.',updated:'2026-09-19',size:'3.8 KB',downloads:3,os:['macOS'],latest:'1.0.0',readme:'This sample is marked macOS-only to demonstrate an unavailable install state.'},
+    {id:'typora-community-plugin.mini-outline',name:'Mini Outline',author:'plylrnsdy',repo:'typora-community-plugin/typora-plugin-mini-outline',description:'Displays a floating outline bubble on the right side of the editor.',updated:'2026-09-17',size:'7.5 KB',downloads:4,os:['Windows','Linux','macOS'],latest:'1.0.0',readme:'Displays a floating outline bubble for navigating headings.'},
+    {id:'typora-community-plugin.collapsible-section',name:'Collapsible Section',author:'plylrnsdy',repo:'typora-community-plugin/typora-plugin-collapsible-section',description:'Fold and unfold Markdown headings, lists, tables, and callouts.',updated:'2026-09-14',size:'10.7 KB',downloads:1494,os:['Windows','Linux','macOS'],latest:'1.3.2',readme:'Fold and unfold sections in Markdown documents. Version details here are sample data.'},
+    {id:'typora-community-plugin.codeblock-previewer-plus',name:'Codeblock Previewer Plus',author:'plylrnsdy',repo:'typora-community-plugin/typora-plugin-codeblock-previewer-plus',description:'Open rendered codeblock previews in a floating window with zoom and drag.',updated:'2026-09-14',size:'7.0 KB',downloads:24,os:['Windows','Linux','macOS'],latest:'1.0.0',readme:'Preview rendered code blocks in a floating window.'},
+    {id:'typora-community-plugin.git',name:'Git',author:'plylrnsdy',repo:'typora-community-plugin/typora-plugin-git',description:'A Git sidebar for Typora: view and stage or unstage files.',updated:'2026-09-12',size:'11.8 KB',downloads:7,os:['Windows','Linux'],latest:'1.0.1',readme:'A Git sidebar for viewing and staging files.'},
+    {id:'typora-community-plugin.templater',name:'Templater',author:'plylrnsdy',repo:'typora-community-plugin/typora-plugin-templater',description:'Create notes from a template.',updated:'2026-09-11',size:'4.0 KB',downloads:246,os:['Windows','Linux','macOS'],latest:'1.0.0',readme:'Create notes using reusable templates.'},
+    {id:'typora-community-plugin.codeblock-copy-button',name:'Codeblock Copy Button',author:'plylrnsdy',repo:'typora-community-plugin/typora-plugin-codeblock-copy-button',description:'Add a copy button to each codeblock’s top-right corner.',updated:'2026-09-10',size:'4.1 KB',downloads:173,os:['Windows','Linux','macOS'],latest:'1.2.0',readme:'Copies a code block with one click.'},
+    {id:'typora-community-plugin.front-matter',name:'Front Matter',author:'plylrnsdy',repo:'typora-community-plugin/typora-plugin-front-matter',description:'Automatically edit front matter, including created and updated time.',updated:'2026-09-09',size:'6.2 KB',downloads:221,os:['Windows','Linux','macOS'],latest:'1.4.0',readme:'Keep selected front matter fields up to date.'},
+    {id:'typora-community-plugin.statistics',name:'Statistics',author:'plylrnsdy',repo:'typora-community-plugin/typora-plugin-statistics',description:'Display document statistics.',updated:'2026-09-08',size:'5.8 KB',downloads:119,os:['Windows','Linux'],latest:'1.2.0',readme:'View document statistics as you write.'}
+  ];
+  const installedStart = [
+    {id:'typora-community-plugin.codeblock-copy-button',version:'1.2.0',enabled:true,scope:'global'},
+    {id:'typora-community-plugin.collapsible-section',version:'1.3.1',enabled:false,scope:'global'},
+    {id:'typora-community-plugin.front-matter',version:'1.4.0',enabled:false,scope:'global'},
+    {id:'typora-community-plugin.git',version:'1.0.1',enabled:false,scope:'global'},
+    {id:'typora-community-plugin.mini-outline',version:'1.0.0',enabled:false,scope:'global'},
+    {id:'example.outline-panel',version:'0.2.1',enabled:true,scope:'global'},
+    {id:'typora-community-plugin.statistics',version:'1.2.0',enabled:true,scope:'global'}
+  ];
+  const defaults = Object.fromEntries(Object.values(baseline.pages).flatMap(sections => sections.flatMap(section => section.rows.map(row => [row.id,row.default]))));
+  const state = {
+    page:'market',profile:'global',settings:{...defaults,ignoreFileGlob:'.git',displayLang:'en'},
+    hotkeys:Object.fromEntries(baseline.hotkeys.map(command => [command.id,command.hotkey])),
+    installed:installedStart.map(item => ({...item})),
+    marketQuery:'',marketShow:'all',marketSort:'catalog',installedQuery:'',installedShow:'all',
+    downloader:'Typora',proxy:'github',readmes:new Set(),changelog:false,
+    listLayout:'compact',expandedDetails:new Set(),marketSelected:catalog[0].id,installedSelected:installedStart[0].id
+  };
+  const itemFor = id => state.installed.find(item => item.id === id);
+  const infoFor = id => catalog.find(info => info.id === id);
+  const supported = info => info.os.includes('Windows');
+  const compareVersion = (a,b) => {const left=String(a).split('.').map(Number),right=String(b).split('.').map(Number);for(let i=0;i<Math.max(left.length,right.length);i++){const delta=(left[i]||0)-(right[i]||0);if(delta)return delta;}return 0;};
+  const updateAvailable = item => {const info=infoFor(item.id);return !!info&&compareVersion(item.version,info.latest)<0;};
+  const updateCount = () => state.installed.filter(updateAvailable).length;
+  const sortNames = {catalog:'Catalog order',updated:'Recently updated',downloads:'Most downloaded'};
+  let toastTimer;
+  function toast(message) {const node=$('#toast');node.textContent=message;node.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>node.hidden=true,3300);}
+  function icon(id) {return '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">'+(navShapes[id]||'')+'</svg>';}
+  function groups() {
+    const enabled = id => !!itemFor(id)?.enabled;
+    const result = [
+      ['Core',[['file','File & Link'],['appearance','Appearance'],['hotkey','Hotkey'],['about','About']]],
+      ['Plugins',[['market','Plugin Marketplace'],['installed','Installed Plugins']]],
+      ['Core Plugins',[['core-manager','Core Plugins'],...(state.settings['internal.workspace']?[['workspace','Workspace']]:[])]]
+    ];
+    const community = [];
+    if(enabled('typora-community-plugin.statistics'))community.push(['statistics','Statistics']);
+    if(enabled('example.outline-panel'))community.push(['outline','Outline Panel']);
+    if(community.length)result.push(['Community Plugins',community]);
+    return result;
+  }
+  function nav() {
+    $('#nav').innerHTML=groups().map(([group,items]) => '<div class="navgroup"><span>'+group+'</span>'+(group==='Community Plugins'?'<span class="group-count" aria-label="'+items.length+' community plugin settings '+(items.length===1?'page':'pages')+'">'+items.length+'</span>':'')+'</div>'+items.map(([id,label]) => {
+      let badge='';
+      if(id==='installed'&&updateCount())badge='<span class="nav-badge update-count" aria-label="'+updateCount()+' plugin '+(updateCount()===1?'update':'updates')+'">'+updateCount()+'<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v8 M4.5 7.5L8 11l3.5-3.5 M3 13h10"/></svg></span>';
+      return '<button type="button" class="navitem '+(state.page===id?'active':'')+'" data-view="'+id+'" aria-current="'+(state.page===id?'page':'false')+'"><span class="navicon">'+icon(id)+'</span><span class="nav-label">'+label+'</span>'+badge+'</button>';
+    }).join('')).join('');
+  }
+  function header(group,title) {return '<header class="page-header"><span class="category">'+group+'</span><h1>'+title+'</h1></header>';}
+  function section(title,rows) {return '<section class="section"><div class="section-head"><h2>'+title+'</h2></div>'+rows.join('')+'</section>';}
+  function toggle(key,label) {return '<button type="button" class="toggle '+(state.settings[key]?'on':'')+'" role="switch" aria-checked="'+!!state.settings[key]+'" aria-label="'+(state.settings[key]?'Disable ':'Enable ')+esc(label)+'" data-action="setting-toggle" data-key="'+esc(key)+'"></button>';}
+  function settingRow(title,description,control) {return '<div class="setting-row"><div class="setting-copy"><strong>'+esc(title)+'</strong>'+(description?'<p>'+esc(description)+'</p>':'')+'</div><div class="setting-control">'+control+'</div></div>';}
+  function renderReleasedRow(row) {
+    let control=toggle(row.id,row.label);
+    if(row.id==='ignoreFile')control+='<input class="field" type="text" aria-label="Ignored folder names, separated by comma" data-setting="ignoreFileGlob" value="'+esc(state.settings.ignoreFileGlob)+'">';
+    return settingRow(row.label,row.description,control);
+  }
+  function renderForm(page) {
+    const title={'file':'File & Link',appearance:'Appearance','core-manager':'Core Plugins',workspace:'Workspace'}[page];
+    const group=page==='workspace'||page==='core-manager'?'Core Plugins':'Core';
+    $('#main').innerHTML=header(group,title)+'<div class="bounded form-settings">'+baseline.pages[page].map(part => section(part.title,part.rows.map(renderReleasedRow))).join('')+'<p class="source-note">Controls, wording, and initial values follow released core 2.10.23. Controls share a right-aligned column within this bounded form. Browser changes are temporary; your saved Typora values may differ.</p></div>';
+  }
+  function renderHotkeyRow(command) {
+    const value=state.hotkeys[command.id];
+    const control=value?'<span class="hotkey-tag">'+esc(value.split('+').join(' + '))+'<button type="button" data-action="remove-hotkey" data-command="'+esc(command.id)+'" aria-label="Remove shortcut for '+esc(command.title)+'">×</button></span>':'<button type="button" class="button" data-action="capture-hotkey" data-command="'+esc(command.id)+'" aria-label="Assign shortcut for '+esc(command.title)+'">＋</button>';
+    return settingRow(command.title,'',control);
+  }
+  function renderHotkey() {
+    const core=baseline.hotkeys.filter(command => !command.profile||command.profile===state.profile);
+    const examples=[];
+    if(itemFor('example.outline-panel')?.enabled)examples.push({id:'sample:outline',title:'Outline Panel: Example command',hotkey:null,plugin:'Outline Panel'});
+    if(itemFor('typora-community-plugin.statistics')?.enabled)examples.push({id:'sample:statistics',title:'Statistics: Example command',hotkey:null,plugin:'Statistics'});
+    $('#main').innerHTML=header('Core','Hotkey')+'<div class="bounded hotkey-list">'+section('Built-in core commands',core.map(renderHotkeyRow))+section('Enabled plugin commands <small class="source-note">illustrative integration</small>',[
+      '<p class="note">The real Hotkey tab lists registered commands dynamically. These two example rows demonstrate how commands from enabled add-ons could appear; they are not claimed as actual commands from those plugins.</p>',
+      ...(examples.length?examples.map(renderHotkeyRow):['<div class="empty">Enable an example plugin in Installed Plugins to see its commands here.</div>'])
+    ])+'<p class="source-note">Built-in titles and default shortcuts follow released core 2.10.23. The global/vault config command changes with the selected preview profile.</p></div>';
+  }
+  function renderAbout() {
+    const project='<div><strong>Typora Community Plugin</strong><p>A community plugin system for <a href="https://typora.io" target="_blank" rel="noopener noreferrer">Typora</a></p><p>Version: v2.10.23<br>Build Time: runtime build value (not available to this browser preview)<br>Author: <a href="https://github.com/plylrnsdy" target="_blank" rel="noopener noreferrer">plylrnsdy</a><br>Homepage: <a href="https://github.com/typora-community-plugin/typora-community-plugin" target="_blank" rel="noopener noreferrer">typora-community-plugin</a></p></div>';
+    const projectControls='<button type="button" class="button" data-action="changelog">'+(state.changelog?'Collapse':'Changelog')+'</button><button type="button" class="button primary" data-action="core-update">Update</button>';
+    const language='<select class="field" data-setting="displayLang" aria-label="Language"><option value="en">English</option><option value="de">Deutsch</option><option value="zh-cn">简体中文</option></select>';
+    $('#main').innerHTML=header('Core','About')+'<div class="bounded">'+section('About',[
+      '<div class="setting-row">'+project+'<div class="setting-control">'+projectControls+'</div></div>',
+      state.changelog?'<div class="note">Changelog preview: the real app downloads and renders the repository changelog. This browser file does not fetch it.</div>':'',
+      settingRow('Language','Display language of Typora Community Plugin. (Need to relaunch Typora)',language)
+    ])+'<p class="source-note">The published About page includes project metadata, Changelog, a manual Update check, and Language. Proactive core-update detection is a separate future effort. The debug-only download URL is intentionally not shown.</p></div>';
+    $('[data-setting="displayLang"]').value=state.settings.displayLang;
+  }
+  function renderCommunity(page) {
+    const name=page==='statistics'?'Statistics':'Outline Panel';
+    $('#main').innerHTML=header('Community Plugins',name)+'<div class="bounded"><div class="note"><strong>Plugin-provided settings location.</strong> In the real app, an enabled community plugin supplies this page and its own controls. This prototype does not invent that plugin’s settings.</div><p class="source-note">Disable this sample plugin in Installed Plugins and its navigation entry will disappear; re-enable it to restore the entry.</p></div>';
+  }
+  function options(values,current,labels) {return values.map(value => '<option value="'+esc(value)+'"'+(value===current?' selected':'')+'>'+esc(labels?.[value]||value)+'</option>').join('');}
+  function help(id,label,copy) {return '<span class="help-wrap"><button type="button" class="help-trigger" aria-label="About '+esc(label)+'" aria-describedby="help-'+esc(id)+'">i</button><span class="help-popover" role="tooltip" id="help-'+esc(id)+'">'+esc(copy)+'</span></span>';}
+  const smallShapes = {
+    user:'<circle cx="8" cy="5" r="2.5"/><path d="M3 14c.4-2.5 2.1-4 5-4s4.6 1.5 5 4"/>',
+    repo:'<circle cx="4" cy="4" r="1.5"/><circle cx="12" cy="4" r="1.5"/><circle cx="8" cy="12" r="1.5"/><path d="M4 5.5v3a3.5 3.5 0 0 0 4 3 M12 5.5v3a3.5 3.5 0 0 1-4 3"/>',
+    clock:'<circle cx="8" cy="8" r="6"/><path d="M8 4.5V8l2.5 1.5"/>',
+    file:'<path d="M4 1.5h5l3 3V14H4z M9 1.5v3h3 M6 8h4 M6 10.5h3"/>',
+    down:'<path d="M8 1.5v8 M5 7l3 3 3-3 M3 12.5h10"/>',
+    book:'<path d="M2 3.5c2-1 4-1 6 0v10c-2-1-4-1-6 0z M8 3.5c2-1 4-1 6 0v10c-2-1-4-1-6 0z"/>',
+    folder:'<path d="M1.5 4.5h5l1.5 2h6.5v7h-13z"/>'
+  };
+  function smallIcon(shape,klass) {return '<span class="'+klass+'"><svg viewBox="0 0 16 16" aria-hidden="true">'+smallShapes[shape]+'</svg></span>';}
+  function osIcons(names) {
+    const paths={
+      Windows:'<path d="M2 3l5-1v5H2z M9 2l5-1v6H9z M2 9h5v5l-5-1z M9 9h5v6l-5-1z"/>',
+      Linux:'<path d="M5 6V5a3 3 0 0 1 6 0v1l1.5 2.5V12H3.5V8.5z M5 12l-1 2h3 M11 12l1 2H9"/><circle cx="6.8" cy="5" r=".3"/><circle cx="9.2" cy="5" r=".3"/>',
+      macOS:'<path d="M8.4 5.1c.3-1.7 1.4-2.7 3-3.1-.1 1.5-1.1 2.6-3 3.1M8 6c1.4 0 2-.8 3.5-.5 2.7.5 3.3 2.8 2.1 5.2-.9 1.8-1.8 3.2-3.2 3.2-.8 0-1.4-.4-2.2-.4s-1.4.4-2.2.4c-1.4 0-2.3-1.4-3.2-3.2C1.5 8.3 2.1 6 4.8 5.5 6.3 5.2 6.9 6 8 6"/>'
+    };
+    return '<span class="meta-piece" title="OS: '+esc(names.join(', '))+'"><span class="meta-label">OS</span><span class="platform-icons" aria-label="OS: '+esc(names.join(', '))+'">'+names.map(name=>'<span class="'+(name==='macOS'?'apple':'')+'" title="'+esc(name)+'" aria-label="'+esc(name)+'"><svg viewBox="0 0 16 16" aria-hidden="true">'+paths[name]+'</svg></span>').join('')+'</span></span>';
+  }
+  function fact(label,value) {return '<span class="meta-piece"><span class="meta-label">'+esc(label)+' </span><strong>'+esc(value)+'</strong></span>';}
+  function niceDate(value) {return new Date(value+'T00:00:00').toLocaleDateString('en-US',{year:'numeric',month:'short',day:'numeric'});}
+  function meta(info,item,page) {
+    /* Marketplace shows catalog facts; Installed Plugins shows where it is installed instead of size and downloads. */
+    const installedPage=page==='installed';
+    let facts=fact('By',info.author);
+    if(item)facts+=fact('Installed',item.version);
+    facts+=fact('Latest',info.latest)+fact('Last updated',niceDate(info.updated));
+    if(!installedPage)facts+=fact('Size',info.size)+fact('Downloads',Number(info.downloads).toLocaleString());
+    facts+=osIcons(info.os);
+    if(installedPage&&item)facts+=fact('Location',item.scope==='global'?'Global':'This folder');
+    facts+='<span class="meta-piece"><a href="https://github.com/'+esc(info.repo)+'" target="_blank" rel="noopener noreferrer">GitHub</a></span>';
+    return '<div class="meta-block"><div class="meta-line">'+facts+'</div></div>';
+  }
+  function readme(info) {return state.readmes.has(info.id)?'<div class="readme"><strong>README preview</strong><p>'+esc(info.readme)+'</p><p>Illustrative excerpt; the real app fetches repository README content.</p></div>':'';}
+  function rowLinks(info,item) {
+    return '<div class="row-links"><button type="button" class="text-button" data-action="readme" data-id="'+esc(info.id)+'" aria-expanded="'+state.readmes.has(info.id)+'">'+smallIcon('book','link-icon readme-link')+(state.readmes.has(info.id)?'Hide':'View')+' README</button>'+(item?'<button type="button" class="text-button" data-action="folder" data-id="'+esc(info.id)+'">'+smallIcon('folder','link-icon folder-link')+'Open local folder</button>':'')+'</div>';
+  }
+  function marketplaceRow(info,variant='compact') {
+    const item=itemFor(info.id),canInstall=supported(info);
+    const badges=(item?'<span class="pill '+(item.enabled?'enabled':'disabled')+'">Installed '+(item.scope==='global'?'globally':'in this folder')+'</span>':'')+(!canInstall?'<span class="pill unsupported">Not for Windows</span>':'');
+    let actions='',reason='';
+    if(item){actions='<button type="button" class="button" data-action="manage" data-id="'+esc(info.id)+'">Manage installed plugin</button>';}
+    else if(!canInstall){actions='<button type="button" class="button" disabled>Install globally</button>';reason='Available for '+info.os.join(', ')+' only. This example runs on Windows.';}
+    else {actions='<button type="button" class="button primary" data-action="install" data-id="'+esc(info.id)+'" data-scope="global">Install globally</button>';
+      actions+=state.profile==='vault'?'<button type="button" class="button" data-action="install" data-id="'+esc(info.id)+'" data-scope="vault" title="Install into the currently open folder using folder-specific plugin settings">Install for this folder</button>':'<button type="button" class="button" disabled title="Requires folder-specific plugin settings">Install for this folder</button>';
+      if(state.profile==='global')reason='Choose “This folder’s settings” above to install just here.';
+    }
+    const identityTitle='<div class="identity"><strong>'+esc(info.name)+'</strong>'+badges+'</div>';
+    const description='<p class="plugin-description">'+esc(info.description)+'</p>';
+    const identity=identityTitle+description;
+    const details=meta(info,item,'market')+rowLinks(info,item)+readme(info);
+    const actionArea='<div class="row-actions">'+actions+(reason?'<div class="why '+(item?'neutral':'')+'">'+esc(reason)+'</div>':'')+'</div>';
+    if(variant==='expanded') {
+      const open=state.expandedDetails.has(info.id);
+      return '<article class="plugin-row expanded-row" data-layout-view="expanded" data-plugin="'+esc(info.id)+'"><div>'+identity+'<button type="button" class="details-toggle" data-action="details" data-id="'+esc(info.id)+'" aria-expanded="'+open+'" aria-label="'+(open?'Hide':'Show')+' details for '+esc(info.name)+'">Details</button></div>'+actionArea+(open?'<div class="details-body">'+details+'</div>':'')+'</article>';
+    }
+    if(variant==='detail')return '<article class="plugin-row" data-plugin="'+esc(info.id)+'"><div>'+identity+'</div>'+actionArea+details+'</article>';
+    const compactHeading='<div class="compact-heading">'+identityTitle+'</div>';
+    const compactActions='<div class="row-actions">'+actions+(reason?'<div class="why">'+esc(reason)+'</div>':'')+'</div>';
+    return '<article class="plugin-row plugin-row-compact" data-layout-view="compact" data-plugin="'+esc(info.id)+'">'+compactHeading+compactActions+meta(info,item,'market')+rowLinks(info,item)+description+readme(info)+'</article>';
+  }
+  function splitResults(results,page) {
+    if(!results.length)return '<div class="empty">No plugins match this search and filter.</div>';
+    const selectedKey=page==='market'?'marketSelected':'installedSelected';
+    const idOf=entry=>entry.id;
+    if(!results.some(entry=>idOf(entry)===state[selectedKey]))state[selectedKey]=idOf(results[0]);
+    const selected=results.find(entry=>idOf(entry)===state[selectedKey]);
+    const choices=results.map(entry=>{
+      const info=page==='market'?entry:infoFor(entry.id);
+      const item=page==='market'?itemFor(entry.id):entry;
+      const status=item?(updateAvailable(item)?'Update':item.enabled?'Enabled':'Disabled'):supported(info)?'Available':'Unsupported';
+      return '<button type="button" class="split-item" data-action="select-plugin" aria-current="'+(entry.id===state[selectedKey])+'" data-id="'+esc(entry.id)+'"><span class="split-item-title"><span>'+esc(info.name)+'</span><span class="pill '+(status==='Update'?'update':status==='Enabled'?'enabled':status==='Disabled'?'disabled':status==='Unsupported'?'unsupported':'')+'">'+status+'</span></span><span class="split-item-desc">'+esc(info.description)+'</span></button>';
+    }).join('');
+    const detail=page==='market'?marketplaceRow(selected,'detail'):installedRow(selected,'detail');
+    return '<div class="split-browser" data-layout-view="split"><div class="split-list" role="group" aria-label="Choose a '+(page==='market'?'marketplace':'installed')+' plugin">'+choices+'</div><div class="split-detail">'+detail+'</div></div>';
+  }
+  function marketplaceResults() {
+    const query=state.marketQuery.trim().toLowerCase();
+    let results=catalog.filter(info => !query||[info.name,info.description,info.author,info.repo].some(text => text.toLowerCase().includes(query)));
+    if(state.marketShow==='available')results=results.filter(info => supported(info)&&!itemFor(info.id));
+    if(state.marketShow==='installed')results=results.filter(info => !!itemFor(info.id));
+    if(state.marketShow==='unsupported')results=results.filter(info => !supported(info));
+    if(state.marketSort==='updated')results=[...results].sort((a,b)=>b.updated.localeCompare(a.updated));
+    if(state.marketSort==='downloads')results=[...results].sort((a,b)=>b.downloads-a.downloads);
+    $('#market-count').textContent=results.length+' of '+catalog.length+' sample plugins';
+    $('#market-results').innerHTML=results.length?(state.listLayout==='split'?splitResults(results,'market'):results.map(info=>marketplaceRow(info,state.listLayout)).join('')):'<div class="empty">No marketplace plugins match this search and filter.</div>';
+  }
+  function renderMarket() {
+    $('#main').innerHTML=header('Plugins','Plugin Marketplace')+
+      '<div class="market-config"><div class="market-field"><div class="field-label"><label class="tool-label" for="downloader">Downloader</label>'+help('downloader','Downloader','Typora is generally more stable and shows fewer error details. Nodejs provides more error details. The released selector appears when Typora exposes its Node file API.')+'</div><select class="field" id="downloader">'+options(baseline.marketplace.downloaders,state.downloader)+'</select></div>'+
+      '<div class="market-field"><div class="field-label"><label class="tool-label" for="proxy">GitHub proxy</label>'+help('proxy','GitHub proxy','Chooses the GitHub route used to load the plugin list and download plugins; alternate proxies can help when direct GitHub access is unreliable.')+'</div><select class="field" id="proxy">'+options(baseline.marketplace.proxies,state.proxy)+'</select></div>'+
+      '<div class="scope-explainer"><strong>Install location:</strong><span><strong>Global</strong> keeps plugin files available across note folders. <strong>This folder</strong> keeps files in the current note folder; that option requires folder-specific plugin settings. The real plugin automatically selects folder settings when a .typora config exists; the selector above only previews either state. Enabling a plugin remains a separate choice.</span></div></div>'+
+      '<div class="catalog-head"><h2>Plugin List</h2><div class="catalog-actions"><small id="market-count"></small><button type="button" class="button" data-action="refresh" title="Reload the plugin catalog">Refresh list ↻</button></div></div>'+
+      '<div class="list-toolbar"><label class="search-label"><span class="tool-label">Search plugins</span><input class="field" type="search" id="market-search" placeholder="Search name, description, author, or repository" value="'+esc(state.marketQuery)+'"></label>'+
+      '<div class="market-field"><div class="field-label"><label class="tool-label" for="market-show">Show</label>'+help('show','Show','Filter the visible catalog by availability or installation status. This preview-only filter does not change any installed plugins.')+'</div><select class="field" id="market-show">'+options(['all','available','installed','unsupported'],state.marketShow,{all:'All plugins',available:'Available to install',installed:'Installed',unsupported:'Unsupported on Windows'})+'</select></div>'+
+      '<div class="market-field"><div class="field-label"><label class="tool-label" for="market-sort">Sort by</label>'+help('sort','Sort by','Catalog order follows the published list. The other choices place recently updated or most-downloaded plugins first.')+'</div><select class="field" id="market-sort">'+options(baseline.marketplace.sorts,state.marketSort,sortNames)+'</select></div></div>'+'<div id="market-results"></div>'+
+      '<p class="source-note">Downloader, proxy, search, sort, Refresh, README, metadata, and install behavior reflect released core features. “This folder” replaces internal vault terminology in proposed copy. Show filtering and visible unavailable-state explanations are proposed UX. Plugin dates, sizes, download counts, and release gaps are illustrative fixtures.</p>';
+    marketplaceResults();
+  }
+  function installedRow(item,variant='compact') {
+    const info=infoFor(item.id);if(!info)return '';
+    const update=updateAvailable(item);
+    const badges='<span class="pill '+(item.enabled?'enabled':'disabled')+'">'+(item.enabled?'Enabled':'Disabled')+'</span>'+(update?'<span class="pill update">Update available</span>':'');
+    const trash='<button type="button" class="icon-button" data-action="uninstall" data-id="'+esc(info.id)+'" aria-label="Uninstall '+esc(info.name)+'" title="Uninstall '+esc(info.name)+'"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16 M9 7V4h6v3 M6 7l1 13h10l1-13 M10 11v6 M14 11v6"/></svg></button>';
+    const top='<div class="action-top"><button type="button" class="toggle '+(item.enabled?'on':'')+'" role="switch" aria-checked="'+item.enabled+'" aria-label="'+(item.enabled?'Disable ':'Enable ')+esc(info.name)+'" data-action="toggle" data-id="'+esc(info.id)+'"></button>'+trash+'</div>';
+    const action=update?'<button type="button" class="button primary" data-action="update" data-id="'+esc(info.id)+'">Update to v'+esc(info.latest)+'</button>':'';
+    const identityTitle='<div class="identity"><strong>'+esc(info.name)+'</strong>'+badges+'</div>';
+    const description='<p class="plugin-description">'+esc(info.description)+'</p>';
+    const identity=identityTitle+description;
+    const details=meta(info,item,'installed')+rowLinks(info,item)+readme(info);
+    const actionArea='<div class="row-actions">'+top+action+'</div>';
+    if(variant==='expanded') {
+      const open=state.expandedDetails.has(info.id);
+      return '<article class="plugin-row expanded-row" data-layout-view="expanded" data-plugin="'+esc(info.id)+'"><div>'+identity+'<button type="button" class="details-toggle" data-action="details" data-id="'+esc(info.id)+'" aria-expanded="'+open+'" aria-label="'+(open?'Hide':'Show')+' details for '+esc(info.name)+'">Details</button></div>'+actionArea+(open?'<div class="details-body">'+details+'</div>':'')+'</article>';
+    }
+    if(variant==='detail')return '<article class="plugin-row" data-plugin="'+esc(info.id)+'"><div>'+identity+'</div>'+actionArea+details+'</article>';
+    const compactHeading='<div class="compact-heading">'+identityTitle+'</div>';
+    const compactActions='<div class="row-actions">'+top+action+'</div>';
+    return '<article class="plugin-row plugin-row-compact" data-layout-view="compact" data-plugin="'+esc(info.id)+'">'+compactHeading+compactActions+meta(info,item,'installed')+rowLinks(info,item)+description+readme(info)+'</article>';
+  }
+  function installedResults() {
+    const query=state.installedQuery.trim().toLowerCase();
+    let results=state.installed.filter(item => {const info=infoFor(item.id);return info&&(!query||[info.name,info.description].some(text=>text.toLowerCase().includes(query)));});
+    if(state.installedShow==='updates')results=results.filter(updateAvailable);
+    if(state.installedShow==='enabled')results=results.filter(item=>item.enabled);
+    if(state.installedShow==='disabled')results=results.filter(item=>!item.enabled);
+    if(state.installedShow==='global'||state.installedShow==='vault')results=results.filter(item=>item.scope===state.installedShow);
+    results=[...results].sort((a,b)=>infoFor(a.id).name.localeCompare(infoFor(b.id).name));
+    $('#installed-count').textContent=results.length+' of '+state.installed.length+' shown';
+    $('#installed-results').innerHTML=results.length?(state.listLayout==='split'?splitResults(results,'installed'):results.map(item=>installedRow(item,state.listLayout)).join('')):'<div class="empty">No installed plugins match this search and filter.</div>';
+  }
+  function renderInstalled() {
+    $('#main').innerHTML=header('Plugins','Installed Plugins')+
+      '<div class="summary"><span class="summary-item"><strong>'+state.installed.length+'</strong> installed total</span><span class="summary-item update"><strong>'+updateCount()+'</strong> pending '+(updateCount()===1?'update':'updates')+'</span><button type="button" class="button" data-view="market">Browse marketplace</button></div>'+
+      '<div class="catalog-head"><h2>Plugin List</h2><small id="installed-count"></small></div>'+
+      '<div class="list-toolbar"><label class="search-label"><span class="tool-label">Search installed plugins</span><input class="field" type="search" id="installed-search" placeholder="Search name or description" value="'+esc(state.installedQuery)+'"></label>'+
+      '<label><span class="tool-label">Show</span><select class="field" id="installed-show">'+options(['all','updates','enabled','disabled','global','vault'],state.installedShow,{all:'All installed',updates:'Updates available',enabled:'Enabled',disabled:'Disabled',global:'Global location',vault:'This folder'})+'</select></label></div>'+
+      '<div id="installed-results"></div><p class="source-note">Enable, update, uninstall, version, author, repository, and installation scope follow the released manager. Downloads and OS are marketplace metadata retained here for context. Counts and pending versions are sample state.</p>';
+    installedResults();
+  }
+  function render() {
+    nav();
+    if(state.page==='market')renderMarket();
+    else if(state.page==='installed')renderInstalled();
+    else if(state.page==='about')renderAbout();
+    else if(state.page==='hotkey')renderHotkey();
+    else if(baseline.pages[state.page])renderForm(state.page);
+    else renderCommunity(state.page);
+    $('#modal-title').textContent=state.profile==='global'?'Global Settings':'This Folder’s Settings';
+    $('#profile').value=state.profile;
+  }
+  function showDialog(title,message,path,actions) {
+    $('#dialog-title').textContent=title;$('#dialog-message').textContent=message;
+    $('#dialog-path').hidden=!path;$('#dialog-path').textContent=path||'';
+    $('#dialog-actions').innerHTML=actions;$('#dialog-overlay').hidden=false;
+    $('#dialog-actions button')?.focus();
+  }
+  function closeDialog() {$('#dialog-overlay').hidden=true;}
+  function folderPath(item) {return item.scope==='global'?'C:\\Users\\you\\.typora\\community-plugins\\plugins\\'+item.id:'D:\\Notes\\.typora\\plugins\\'+item.id;}
+  document.addEventListener('click', event => {
+    const target=event.target.closest('[data-view],[data-action]');if(!target)return;
+    if(target.dataset.view){state.page=target.dataset.view;render();$('#main').scrollTop=0;return;}
+    const action=target.dataset.action,id=target.dataset.id,key=target.dataset.key,command=target.dataset.command;
+    const item=itemFor(id),info=infoFor(id);
+    if(action==='details'&&info){state.expandedDetails.has(id)?state.expandedDetails.delete(id):state.expandedDetails.add(id);state.page==='market'?marketplaceResults():installedResults();return;}
+    if(action==='select-plugin'&&info){if(state.page==='market'){state.marketSelected=id;marketplaceResults();}else{state.installedSelected=id;installedResults();}return;}
+    if(action==='setting-toggle'){state.settings[key]=!state.settings[key];if(key==='internal.workspace'&&!state.settings[key]&&state.page==='workspace')state.page='core-manager';toast('Setting changed in browser preview');render();return;}
+    if(action==='capture-hotkey'){
+      target.textContent='Press hotkey...';
+      document.addEventListener('keydown',function capture(input) {
+        input.preventDefault();if(input.key==='Escape'){render();return;}
+        const modifier=(input.ctrlKey?'Ctrl+':'')+(input.altKey?'Alt+':'')+(input.shiftKey?'Shift+':'');
+        state.hotkeys[command]=modifier+(input.key===' '? 'Space':input.key.length===1?input.key.toUpperCase():input.key);
+        toast('Shortcut assigned in browser preview');render();
+      },{once:true});
+      return;
+    }
+    if(action==='remove-hotkey'){state.hotkeys[command]=null;render();return;}
+    if(action==='changelog'){state.changelog=!state.changelog;renderAbout();return;}
+    if(action==='core-update'){showDialog('Manual core update check','The released About-page Update button makes a manual release check and installs a newer core if available. This browser preview makes no network request and changes no files.',null,'<button type="button" class="button primary" data-action="close-dialog">Close</button>');return;}
+    if(action==='refresh'){toast('Sample catalog refreshed - no network request');return;}
+    if(action==='readme'&&info){state.readmes.has(id)?state.readmes.delete(id):state.readmes.add(id);state.page==='market'?marketplaceResults():installedResults();return;}
+    if(action==='manage'&&item){state.page='installed';state.installedQuery=info.name;render();$('#main').scrollTop=0;return;}
+    if(action==='install'&&info&&!item&&supported(info)){state.installed.push({id,version:info.latest,enabled:true,scope:target.dataset.scope});toast(info.name+' installed in preview');render();return;}
+    if(action==='toggle'&&item){item.enabled=!item.enabled;toast(info.name+(item.enabled?' enabled':' disabled')+' in preview');render();return;}
+    if(action==='update'&&item&&updateAvailable(item)){item.version=info.latest;toast(info.name+' sample update applied');render();return;}
+    if(action==='folder'&&item){showDialog('Installed plugin folder','Production would open the installed directory in your file manager. This browser preview displays a sample path only.',folderPath(item),'<button type="button" class="button" data-action="close-dialog">Close</button><button type="button" class="button primary" data-action="copy-path">Copy path</button>');return;}
+    if(action==='uninstall'&&item){showDialog('Uninstall '+info.name+'?','This removes the plugin from the browser preview only. Reload to restore the sample data.',null,'<button type="button" class="button" data-action="close-dialog">Cancel</button><button type="button" class="button" data-action="confirm-uninstall" data-id="'+esc(id)+'">Uninstall in preview</button>');return;}
+    if(action==='confirm-uninstall'&&item){state.installed=state.installed.filter(entry=>entry.id!==id);closeDialog();toast(info.name+' removed from preview');render();return;}
+    if(action==='close-dialog'){closeDialog();return;}
+    if(action==='copy-path'){const value=$('#dialog-path').textContent;if(navigator.clipboard?.writeText)navigator.clipboard.writeText(value).then(()=>toast('Sample path copied')).catch(()=>toast('Select the path to copy it'));else toast('Select the path to copy it');return;}
+  });
+  document.addEventListener('input',event => {
+    const el=event.target;
+    if(el.id==='market-search'){state.marketQuery=el.value;marketplaceResults();}
+    else if(el.id==='installed-search'){state.installedQuery=el.value;installedResults();}
+    else if(el.dataset.setting)state.settings[el.dataset.setting]=el.value;
+  });
+  document.addEventListener('change',event => {
+    const el=event.target;
+    if(el.id==='profile'){state.profile=el.value;render();return;}
+    if(el.id==='market-show'){state.marketShow=el.value;marketplaceResults();return;}
+    if(el.id==='market-sort'){state.marketSort=el.value;marketplaceResults();return;}
+    if(el.id==='installed-show'){state.installedShow=el.value;installedResults();return;}
+    if(el.id==='downloader'){state.downloader=el.value;toast('Downloader changed in preview');return;}
+    if(el.id==='proxy'){state.proxy=el.value;toast('GitHub proxy changed in preview');return;}
+    if(el.dataset.setting){state.settings[el.dataset.setting]=el.value;toast('Setting changed in preview');}
+  });
+  document.addEventListener('keydown',event => {if(event.key==='Escape'&&!$('#dialog-overlay').hidden)closeDialog();});
+  render();
+})();
+</script>
+</body>
+</html>

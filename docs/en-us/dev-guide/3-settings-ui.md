@@ -34,6 +34,17 @@ export class MyPlugin extends Plugin {
 ```
 
 
+## Where your page appears
+
+`registerSettingTab()` adds your page to the **Community Plugins** group of the settings modal. The modal renders the navigation item (using `name`) and the page header above your content: a small category line reading "Community Plugins", then an `<h1>` set to `name`. There is no subtitle.
+
+Because the modal already renders your page's title, **don't call `addSettingTitle()` with your page name as your first section**; that would show the same title twice. Start `onshow()` with your first real section or row instead.
+
+`registerSettingTab()` registers the page's removal on the `Plugin` itself, so your page is removed from the navigation automatically when the plugin unloads; no extra cleanup is needed for that in `onunload()`.
+
+For the full navigation hierarchy, how core-owned pages differ visually from plugin pages, and accessibility/responsive behavior, see [Settings UI Standard](../../internal/proposed/settings-ui/settings-ui-standard.md).
+
+
 ## SettingTab API
 
 ### `addSettingTitle(text: string)`
@@ -63,6 +74,10 @@ this.addSetting(setting => {
 ## SettingItem API
 
 Each `addSetting()` callback receives a `SettingItem` instance with the following methods:
+
+On your page, controls keep the layout described below: `addCheckbox()` before the name, `addText()`/`addSelect()`/`addButton()` after it. (Core-owned pages render a checkbox as a right-aligned switch instead; that only applies to pages the core itself registers, not to plugin pages.)
+
+An `<input>` or `<select>` you add without your own `aria-label`/`aria-labelledby` is automatically given the row's name and description as its accessible name/description once the row is built, so a plain `addText()`/`addSelect()` call is already labelled for assistive technology without extra work. This does not apply to `addTextArea()`, or to a control that is not placed directly through one of these methods; add your own `aria-label` in those cases.
 
 ### `addName(name: string)`
 

@@ -34,6 +34,17 @@ export class MyPlugin extends Plugin {
 ```
 
 
+## 页面出现的位置
+
+`registerSettingTab()` 会将你的页面添加到设置对话框的**社区插件设置**分组中。对话框会渲染导航项（使用 `name`）以及页面内容上方的页头：一行显示“社区插件设置”的分类文字，接着是一个设为 `name` 的 `<h1>` 标题。没有副标题。
+
+由于对话框已经渲染了页面标题，**不要把第一次调用 `addSettingTitle()` 用来传入页面名称**，那样会导致标题重复显示两次。请直接在 `onshow()` 中从第一个实际的分组或设置行开始。
+
+`registerSettingTab()` 会将页面的移除操作注册到 `Plugin` 本身，因此插件卸载时你的页面会自动从导航中移除；`onunload()` 中无需为此做额外的清理。
+
+关于完整的导航层级、核心页面与插件页面在视觉上的差异，以及无障碍/响应式行为，请参阅[设置界面标准](../../internal/proposed/settings-ui/zh-cn/settings-ui-standard.md)。
+
+
 ## SettingTab API
 
 ### `addSettingTitle(text: string)`
@@ -63,6 +74,10 @@ this.addSetting(setting => {
 ## SettingItem API
 
 每个 `addSetting()` 回调接收一个 `SettingItem` 实例，提供以下方法：
+
+在你的页面中，控件遵循下文描述的布局：`addCheckbox()` 放置在名称**之前**，`addText()`/`addSelect()`/`addButton()` 放置在名称**之后**。（核心页面会将复选框渲染为右对齐的开关，但这仅适用于核心自身注册的页面，不适用于插件页面。）
+
+如果你添加的 `<input>` 或 `<select>` 没有自行设置 `aria-label`/`aria-labelledby`，那么在该设置行构建完成后，会自动使用该行的名称和描述作为其无障碍名称/描述，因此普通的 `addText()`/`addSelect()` 调用无需额外操作即可被辅助技术正确识别。这一行为不适用于 `addTextArea()`，也不适用于未通过上述方法直接放置的控件；在这些情况下，请自行添加 `aria-label`。
 
 ### `addName(name: string)`
 
